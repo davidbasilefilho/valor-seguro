@@ -1,19 +1,21 @@
-/** Cores dos rótulos, uma por cédula do real; os valores estão em `styles.css` como `--nota-*`. */
+/**
+ * Cores dos rótulos, uma por cédula do real; os valores estão em `styles.css` como `--nota-*`. A ordem deixa vizinhas
+ * distinguíveis para quem não vê bem o vermelho e o verde, e é nela que rótulos novos recebem cor.
+ */
 export const COLORS = [
-  { name: "tartaruga", label: "Azul-claro, da nota de 2" },
-  { name: "garca", label: "Violeta, da nota de 5" },
   { name: "arara", label: "Carmim, da nota de 10" },
-  { name: "mico", label: "Amarelo, da nota de 20" },
-  { name: "onca", label: "Marrom, da nota de 50" },
   { name: "garoupa", label: "Azul-petróleo, da nota de 100" },
-  { name: "lobo", label: "Cinza, da nota de 200" },
+  { name: "onca", label: "Marrom, da nota de 50" },
+  { name: "tartaruga", label: "Azul, da nota de 2" },
+  { name: "mico", label: "Amarelo, da nota de 20" },
+  { name: "garca", label: "Violeta, da nota de 5" },
   { name: "beija", label: "Verde, da antiga nota de 1" },
+  { name: "lobo", label: "Cinza, da nota de 200" },
 ] as const;
 
 export type ColorName = (typeof COLORS)[number]["name"];
 
-export const isColor = (value: string): value is ColorName =>
-  COLORS.some((color) => color.name === value);
+export const isColor = (value: string): value is ColorName => COLORS.some((color) => color.name === value);
 
 export const colorVar = (name: string) => `var(--nota-${isColor(name) ? name : "lobo"})`;
 

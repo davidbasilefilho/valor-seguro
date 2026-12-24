@@ -1,8 +1,10 @@
-import * as React from "react"
-import { cn } from "cn"
+import { cn } from "cn";
+import * as React from "react";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
+    // Quem usa passa o `htmlFor`.
+    // oxlint-disable-next-line jsx-a11y/label-has-associated-control
     <label
       data-slot="label"
       className={cn(
@@ -11,7 +13,7 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
       )}
       {...props}
     />
-  )
+  );
 }
 
-export { Label }
+export { Label };

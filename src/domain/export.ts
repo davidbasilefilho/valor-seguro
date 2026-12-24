@@ -2,8 +2,7 @@ import { formatDecimal } from "./money";
 import type { Tag, Transaction } from "./types";
 
 /** Aspas em tudo; um texto que começa como fórmula ganha apóstrofo, para a planilha não o executar. */
-const cell = (text: string) =>
-  `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+const cell = (text: string) => `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 
 /** CSV com ponto e vírgula e vírgula decimal, como o Excel em português espera. */
 export function toCsv(transactions: readonly Transaction[], tags: readonly Tag[]) {

@@ -2,8 +2,7 @@
 const convex = (args: string[], stdout: "inherit" | "pipe" = "inherit") =>
   Bun.spawn(["bun", "scripts/convex-local.ts", ...args], { stdio: ["inherit", stdout, "inherit"] });
 
-const read = async (name: string) =>
-  (await new Response(convex(["env", "get", name], "pipe").stdout).text()).trim();
+const read = async (name: string) => (await new Response(convex(["env", "get", name], "pipe").stdout).text()).trim();
 
 async function ensure(name: string, value: () => string) {
   if (!(await read(name))) await convex(["env", "set", name, value()]).exited;

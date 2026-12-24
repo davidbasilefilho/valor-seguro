@@ -1,8 +1,9 @@
 import "fake-indexeddb/auto";
 import "./window";
-import { NonRetriableError } from "@tanstack/offline-transactions";
-import { createLiveQueryCollection } from "@tanstack/db";
 import { afterEach, expect, test } from "bun:test";
+
+import { createLiveQueryCollection } from "@tanstack/db";
+import { NonRetriableError } from "@tanstack/offline-transactions";
 
 import type { Cloud } from "../src/data/cloud";
 import { eraseSpace, openDisk, type Change } from "../src/data/disk";
@@ -33,10 +34,16 @@ function fakeServer() {
     online: true,
     delivers: true,
     refuses: false,
+    /** Enquanto não resolver, nenhuma escrita chega ao servidor. */
+    gate: Promise.resolve(),
     deliver: () => {
       for (const space of spaces) {
         const fresh = log.filter(({ rev }) => rev > space.cursor);
-        if (fresh.length) space.receive(fresh.map((item) => item.change), log.length);
+        if (fresh.length)
+          space.receive(
+            fresh.map((item) => item.change),
+            log.length
+          );
       }
     },
     write: (value: Transaction) => {
@@ -50,6 +57,7 @@ function fakeServer() {
         return () => spaces.delete(space);
       },
       push: async (changes, key) => {
+        await server.gate;
         await tick(1);
         if (!server.online) throw new Error("sem rede");
         if (server.refuses) throw new NonRetriableError("recusado");
@@ -97,11 +105,19 @@ test("sem conta: grava no aparelho e reabre com os dados", async () => {
 
 test("a escrita aparece antes de o servidor responder e continua depois", async () => {
   const server = fakeServer();
+  let answer = () => {};
+  server.gate = new Promise((resolve) => {
+    answer = resolve;
+  });
   const space = await open(newId(), "user", server);
-  await tick();
+  const shown = new Promise<void>((resolve) => {
+    space.collections.transactions.subscribeChanges(() => resolve());
+  });
   const saving = space.mutate(({ transactions }) => transactions.insert(row("aaaaaaaa")));
-  await tick(0);
+  await shown;
   expect(titles(space)).toEqual(["Mercado"]);
+  expect(server.log).toEqual([]);
+  answer();
   await saving;
   expect(titles(space)).toEqual(["Mercado"]);
   expect(server.log).toHaveLength(1);

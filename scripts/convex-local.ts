@@ -1,7 +1,6 @@
 /**
- * Roda o Convex só na máquina, sem conta e sem rede. As credenciais do shell
- * saem do ambiente do processo: uma `CONVEX_DEPLOY_KEY` esquecida ali faria
- * `convex dev` publicar no deployment dela, mesmo com outro no `.env.local`.
+ * Roda o Convex só na máquina, sem conta e sem rede. As credenciais do shell saem do ambiente do processo: uma
+ * `CONVEX_DEPLOY_KEY` esquecida ali faria `convex dev` publicar no deployment dela, mesmo com outro no `.env.local`.
  * Uso: bun scripts/convex-local.ts dev [--once]
  */
 import { existsSync, readFileSync } from "node:fs";

@@ -33,8 +33,8 @@ export function monthlyTotals(transactions: readonly Transaction[], month: strin
 export type TagSpend = { tag: Tag | null; cents: number };
 
 /**
- * Saídas por rótulo, da maior para a menor. Um gasto com vários rótulos conta
- * no primeiro, para a soma das partes ser o total do mês.
+ * Saídas por rótulo, da maior para a menor. Um gasto com vários rótulos conta no primeiro, para a soma das partes ser o
+ * total do mês.
  */
 export function spendByTag(transactions: readonly Transaction[], tags: readonly Tag[]): TagSpend[] {
   const byId = new Map(tags.map((tag) => [tag.id, tag]));
@@ -44,7 +44,7 @@ export function spendByTag(transactions: readonly Transaction[], tags: readonly 
     const tag = tagIds.map((id) => byId.get(id)).find(Boolean) ?? null;
     totals.set(tag, (totals.get(tag) ?? 0) + amountCents);
   }
-  return [...totals].map(([tag, cents]) => ({ tag, cents })).sort((a, b) => b.cents - a.cents);
+  return [...totals].map(([tag, cents]) => ({ tag, cents })).toSorted((a, b) => b.cents - a.cents);
 }
 
 /** Saídas acumuladas a cada dia do mês; para em `until`, porque o futuro ainda não aconteceu. */

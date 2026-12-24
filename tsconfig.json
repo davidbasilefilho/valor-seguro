@@ -16,5 +16,13 @@
     "types": ["bun", "vite/client"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "tests", "scripts", "vite.config.ts", "convex/_generated"]
+  "include": [
+    "src",
+    "tests",
+    "scripts",
+    "vite.config.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types",
+    "convex/_generated"
+  ]
 }

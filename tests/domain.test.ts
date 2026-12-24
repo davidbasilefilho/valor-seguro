@@ -48,7 +48,11 @@ describe("lançamento rápido", () => {
       tagIds: ["t-casa"],
       kind: "expense",
     });
-    expect(parse("#saude ontem 30 farmácia")).toMatchObject({ title: "Farmácia", amountCents: 3000, tagIds: ["t-saude"] });
+    expect(parse("#saude ontem 30 farmácia")).toMatchObject({
+      title: "Farmácia",
+      amountCents: 3000,
+      tagIds: ["t-saude"],
+    });
   });
   test.each([
     ["pão 5 anteontem", "2026-12-22"],
@@ -111,7 +115,9 @@ describe("orçamento", () => {
     expect(at(80001, today)).toBe("over");
     expect(at(60000, "2026-12-05")).toBe("fast");
     expect(at(60000, "2026-12-28")).toBe("ok");
-    expect(budgetStatus({ ...budget, range: { start: "2026-01-01", end: "2026-01-31" } }, [], today).state).toBe("ended");
+    expect(budgetStatus({ ...budget, range: { start: "2026-01-01", end: "2026-01-31" } }, [], today).state).toBe(
+      "ended"
+    );
   });
 });
 

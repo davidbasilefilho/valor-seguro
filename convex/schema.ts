@@ -1,7 +1,10 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-/** Campos de cada entidade que o aplicativo edita. `rowId` nasce no aparelho, para a linha existir antes de o servidor responder. */
+/**
+ * Campos de cada entidade que o aplicativo edita. `rowId` nasce no aparelho, para a linha existir antes de o servidor
+ * responder.
+ */
 export const tagFields = { name: v.string(), color: v.string() };
 
 export const transactionFields = {

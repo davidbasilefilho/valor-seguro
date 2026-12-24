@@ -13,8 +13,8 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart({
       // As telas do app são uma casca estática que se enche com os dados do aparelho; só a capa e a entrada têm conteúdo próprio.
-      spa: { enabled: true },
-      pages: [{ path: "/" }, { path: "/entrar" }],
+      spa: { enabled: true, maskPath: "/painel" },
+      pages: [{ path: "/" }, { path: "/entrar" }, { path: "/criar-conta" }],
       prerender: { enabled: true, crawlLinks: false, autoStaticPathsDiscovery: false },
     }),
     react(),

@@ -1,8 +1,10 @@
+import type { StorageAdapter } from "@tanstack/offline-transactions";
+
 import { TABLE_NAMES, type Tables } from "../domain/types";
 
 /**
- * Cópia do espaço da pessoa no IndexedDB: uma linha por registro, para gravar
- * só o que mudou, e o cursor da sincronização na mesma transação das linhas.
+ * Cópia do espaço da pessoa no IndexedDB: uma linha por registro, para gravar só o que mudou, e o cursor da
+ * sincronização na mesma transação das linhas.
  */
 export type Snapshot = { [Name in keyof Tables]: Tables[Name][] } & { cursor: number };
 
@@ -14,7 +16,7 @@ const META = "meta";
 const CURSOR = "cursor";
 const VERSION = 1;
 export const databaseName = (spaceId: string) => `valor-seguro:${spaceId}`;
-const outboxName = (spaceId: string) => `valor-seguro-fila:${spaceId}`;
+export const outboxName = (spaceId: string) => `valor-seguro-fila:${spaceId}`;
 
 const request = <T>(source: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -70,6 +72,42 @@ export async function openDisk(spaceId: string): Promise<Disk> {
   };
 }
 
+const OUTBOX = "transactions";
+
+/**
+ * Onde o TanStack guarda as escritas que ainda não subiram. O adaptador dele não fecha a conexão, e com ela aberta o
+ * navegador não apaga o banco ao sair da conta.
+ */
+export function openOutbox(spaceId: string): StorageAdapter & { close: () => void } {
+  const opening = indexedDB.open(outboxName(spaceId), VERSION);
+  opening.onupgradeneeded = () => opening.result.createObjectStore(OUTBOX);
+  const database = request(opening).then((opened) => {
+    opened.onversionchange = () => opened.close();
+    return opened;
+  });
+  // Quem usa a fila recebe o erro; aqui só evita o aviso de promessa sem dono.
+  database.catch(() => {});
+  const write = async (change: (store: IDBObjectStore) => void) => {
+    const transaction = (await database).transaction(OUTBOX, "readwrite");
+    const done = settled(transaction);
+    change(transaction.objectStore(OUTBOX));
+    await done;
+  };
+  const store = async () => (await database).transaction(OUTBOX).objectStore(OUTBOX);
+  return {
+    get: async (key) => ((await request((await store()).get(key))) as string | undefined) ?? null,
+    keys: async () => (await request((await store()).getAllKeys())) as string[],
+    set: (key, value) => write((target) => void target.put(value, key)),
+    delete: (key) => write((target) => void target.delete(key)),
+    clear: () => write((target) => void target.clear()),
+    close: () =>
+      void database.then(
+        (opened) => opened.close(),
+        () => {}
+      ),
+  };
+}
+
 /** Usado quando o navegador nega o IndexedDB: o app funciona, mas nada sobrevive à aba. */
 export const memoryDisk = (): Disk => ({
   load: () => Promise.resolve({ tags: [], transactions: [], budgets: [], cursor: 0 }),
@@ -82,5 +120,3 @@ export async function eraseSpace(spaceId: string) {
     [databaseName(spaceId), outboxName(spaceId)].map((name) => request(indexedDB.deleteDatabase(name)))
   );
 }
-
-export { outboxName };

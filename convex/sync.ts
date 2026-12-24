@@ -3,13 +3,7 @@ import { ConvexError, v, type Infer } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-  internalMutation,
-  mutation,
-  query,
-  type MutationCtx,
-  type QueryCtx,
-} from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { budgetFields, tagFields, transactionFields } from "./schema";
 
 export const PAGE_SIZE = 500;
@@ -104,9 +98,8 @@ const findRow = (ctx: MutationCtx, table: Table | "tombstones", userId: string, 
     .unique();
 
 /**
- * Tudo o que mudou depois de `since`, em ordem. Uma tabela que enche a página
- * limita o avanço de todas ao último `rev` que ela entregou: assim o aparelho
- * nunca pula uma linha, e chama de novo a partir de `cursor`.
+ * Tudo o que mudou depois de `since`, em ordem. Uma tabela que enche a página limita o avanço de todas ao último `rev`
+ * que ela entregou: assim o aparelho nunca pula uma linha, e chama de novo a partir de `cursor`.
  */
 export const changes = query({
   args: { since: v.number() },
@@ -140,9 +133,7 @@ export const changes = query({
       tags: strip(tags),
       transactions: strip(transactions),
       budgets: strip(budgets),
-      deleted: tombstones
-        .filter((row) => row.rev <= cursor)
-        .map(({ table, rowId }) => ({ table, id: rowId })),
+      deleted: tombstones.filter((row) => row.rev <= cursor).map(({ table, rowId }) => ({ table, id: rowId })),
     };
   },
 });
@@ -180,7 +171,7 @@ export const push = mutation({
       rows += 1;
       const buried = await findRow(ctx, "tombstones", userId, id);
       if (buried) await ctx.db.delete(buried._id);
-      await ctx.db.insert(table, row as never);
+      await ctx.db.insert(table, row);
     }
     check(rows <= MAX_ROWS, "Sua conta chegou ao limite de registros.");
 

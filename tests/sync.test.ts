@@ -1,6 +1,7 @@
-import { convexTest } from "convex-test";
 import { expect, test } from "bun:test";
+
 import { Glob } from "bun";
+import { convexTest } from "convex-test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
@@ -17,9 +18,7 @@ function modules(directory: string, prefix: string) {
 
 async function backend() {
   const t = convexTest(schema, modules("convex", "../convex"));
-  for (const [path, directory] of [
-    ["rateLimiter", "node_modules/@convex-dev/rate-limiter/dist/component"],
-  ] as const) {
+  for (const [path, directory] of [["rateLimiter", "node_modules/@convex-dev/rate-limiter/dist/component"]] as const) {
     const { default: componentSchema } = await import(`${process.cwd()}/${directory}/schema.js`);
     t.registerComponent(path, componentSchema, modules(directory, "./component"));
   }
@@ -103,7 +102,7 @@ test("páginas cheias não pulam linhas de nenhuma tabela", async () => {
   const seen = new Set<string>();
   let since = 0;
   let tags = 0;
-  for (let done = false; !done; ) {
+  for (let done = false; !done;) {
     const page = await ana.query(api.sync.changes, { since });
     for (const row of page.transactions) seen.add(row.id);
     tags += page.tags.length;
@@ -119,7 +118,7 @@ test.each([
   ["título vazio", expense(1, { title: "  " })],
   ["data inventada", expense(1, { date: "ontem" })],
   ["rótulos demais", expense(1, { tagIds: Array.from({ length: 21 }, (_, index) => id(index)) })],
-  ["identificador estranho", { ...expense(1), id: "../x" } as Op],
+  ["identificador estranho", { ...expense(1), id: "../x" }],
 ])("recusa %s e não grava nada do lote", async (_, bad) => {
   const { ana } = await backend();
   await expect(ana.mutation(api.sync.push, { key: "k", ops: [expense(2), bad] })).rejects.toThrow("REJECTED");

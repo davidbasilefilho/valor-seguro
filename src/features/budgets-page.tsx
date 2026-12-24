@@ -1,0 +1,197 @@
+import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { useForm } from "@tanstack/react-form";
+import { Activity, useDeferredValue, useState, ViewTransition } from "react";
+
+import { Button } from "../components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
+import { removeBudget, saveBudget } from "../data/actions";
+import { useBudgets, useSpace, useTags, useToday, useTransactions } from "../data/hooks";
+import { budgetStatus } from "../domain/budgets";
+import { formatDayShort, monthOf, monthRange } from "../domain/dates";
+import { formatDecimal, parseMoney } from "../domain/money";
+import type { Budget } from "../domain/types";
+import { Choice } from "../ui/choice";
+import { FormField } from "../ui/form-field";
+import { PageTitle } from "../ui/section";
+import { TagName } from "../ui/tag-mark";
+import { TagPicker } from "../ui/tag-picker";
+import { BudgetMeter } from "./budget-meter";
+
+type Editing = { open: boolean; budget: Budget | null; round: number };
+
+export function BudgetsPage() {
+  // Adiado para o React animar a entrada e a saída dos cartões.
+  const budgets = useDeferredValue(useBudgets());
+  const transactions = useTransactions();
+  const tags = useTags();
+  const today = useToday();
+  const [editing, setEditing] = useState<Editing>({ open: false, budget: null, round: 0 });
+  const edit = (budget: Budget | null) => setEditing(({ round }) => ({ open: true, budget, round: round + 1 }));
+  const close = () => setEditing((current) => ({ ...current, open: false }));
+  return (
+    <>
+      <PageTitle
+        title="Orçamentos"
+        action={
+          <Button size="lg" className="px-5" onClick={() => edit(null)}>
+            <IconPlus aria-hidden />
+            Novo orçamento
+          </Button>
+        }>
+        Um limite por mês ou por período. O risco na barra mostra em que ponto do período você está hoje.
+      </PageTitle>
+      <Activity mode={budgets.length === 0 ? "visible" : "hidden"}>
+        <p className="border-t py-10 text-muted-foreground">
+          Nenhum orçamento ainda. Um bom começo é o gasto que mais foge do controle, como mercado ou restaurantes.
+        </p>
+      </Activity>
+      <ul className="grid gap-4 md:grid-cols-2">
+        {budgets.map((budget) => {
+          const own = tags.filter((tag) => budget.tagIds.includes(tag.id));
+          return (
+            <ViewTransition key={budget.id}>
+              <li className="grid content-between gap-4 rounded-lg border bg-card p-5">
+                <BudgetMeter budget={budget} status={budgetStatus(budget, transactions, today)} />
+                <div className="flex items-end justify-between gap-3">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    <span>
+                      {budget.range
+                        ? `${formatDayShort(budget.range.start)} a ${formatDayShort(budget.range.end)}`
+                        : "Renova todo mês"}
+                    </span>
+                    {own.map((tag) => (
+                      <TagName key={tag.id} tag={tag} />
+                    ))}
+                    <Activity mode={own.length === 0 ? "visible" : "hidden"}>
+                      <span>{budget.tagIds.length === 0 ? "Todas as saídas" : "Os rótulos dele foram apagados"}</span>
+                    </Activity>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="px-3"
+                    onClick={() => edit(budget)}
+                    aria-label={`Editar ${budget.name}`}>
+                    Editar
+                  </Button>
+                </div>
+              </li>
+            </ViewTransition>
+          );
+        })}
+      </ul>
+      <Dialog open={editing.open} onOpenChange={(open) => !open && close()}>
+        <DialogContent>
+          <DialogTitle>{editing.budget ? "Editar orçamento" : "Novo orçamento"}</DialogTitle>
+          <BudgetForm key={editing.round} budget={editing.budget} onDone={close} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+const PERIODS = [
+  { value: "monthly", label: "Todo mês" },
+  { value: "range", label: "Entre duas datas" },
+] as const;
+
+function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => void }) {
+  const space = useSpace();
+  const month = monthRange(monthOf(useToday()));
+  const form = useForm({
+    defaultValues: {
+      name: budget?.name ?? "",
+      limit: budget ? formatDecimal(budget.limitCents) : "",
+      tagIds: budget?.tagIds ?? [],
+      period: budget?.range ? "range" : "monthly",
+      start: budget?.range?.start ?? month.start,
+      end: budget?.range?.end ?? month.end,
+    },
+    onSubmit: ({ value }) => {
+      saveBudget(space, budget?.id ?? null, {
+        name: value.name.trim(),
+        limitCents: parseMoney(value.limit)!,
+        tagIds: [...value.tagIds],
+        range: value.period === "range" ? { start: value.start, end: value.end } : null,
+      });
+      onDone();
+    },
+  });
+  return (
+    <form
+      noValidate
+      className="grid gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}>
+      <form.Field
+        name="name"
+        validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : "Dê um nome, como Mercado.") }}>
+        {(field) => <FormField field={field} label="Nome" maxLength={80} autoComplete="off" />}
+      </form.Field>
+      <form.Field
+        name="limit"
+        validators={{ onSubmit: ({ value }) => (parseMoney(value) ? undefined : "Escreva um valor, como 800.") }}>
+        {(field) => <FormField field={field} label="Limite (R$)" inputMode="decimal" autoComplete="off" />}
+      </form.Field>
+      <form.Field name="tagIds">
+        {(field) => (
+          <TagPicker
+            legend="O que conta"
+            hint="Sem escolher nenhum, conta todas as saídas."
+            tagIds={field.state.value}
+            onChange={field.handleChange}
+          />
+        )}
+      </form.Field>
+      <form.Field name="period">
+        {(field) => (
+          <Choice label="Período" value={field.state.value} options={PERIODS} onChange={field.handleChange} />
+        )}
+      </form.Field>
+      <form.Subscribe selector={({ values }) => values.period}>
+        {(period) => (
+          <Activity mode={period === "range" ? "visible" : "hidden"}>
+            <div className="grid grid-cols-2 gap-4">
+              <form.Field
+                name="start"
+                validators={{ onSubmit: ({ value }) => (value ? undefined : "Escolha o começo.") }}>
+                {(field) => <FormField field={field} label="Começa" type="date" />}
+              </form.Field>
+              <form.Field
+                name="end"
+                validators={{
+                  onSubmit: ({ value, fieldApi }) =>
+                    value && value >= fieldApi.form.getFieldValue("start")
+                      ? undefined
+                      : "Precisa ser depois do começo.",
+                }}>
+                {(field) => <FormField field={field} label="Termina" type="date" />}
+              </form.Field>
+            </div>
+          </Activity>
+        )}
+      </form.Subscribe>
+      <div className="flex gap-2">
+        <Activity mode={budget ? "visible" : "hidden"}>
+          <Button
+            type="button"
+            variant="destructive"
+            size="lg"
+            className="px-4"
+            onClick={() => {
+              if (budget) removeBudget(space, budget);
+              onDone();
+            }}>
+            <IconTrash aria-hidden />
+            Apagar
+          </Button>
+        </Activity>
+        <Button type="submit" size="lg" className="flex-1">
+          {budget ? "Salvar" : "Criar orçamento"}
+        </Button>
+      </div>
+    </form>
+  );
+}

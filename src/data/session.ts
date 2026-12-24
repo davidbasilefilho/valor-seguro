@@ -1,9 +1,8 @@
 import { createStore } from "@tanstack/react-store";
 
 /**
- * Quem usa o app neste aparelho. Fica no `localStorage`, lido de forma síncrona,
- * para o app abrir os dados certos antes de falar com o servidor. Não é prova
- * de identidade: quem autoriza é o cookie, conferido no Convex.
+ * Quem usa o app neste aparelho. Fica no `localStorage`, lido de forma síncrona, para o app abrir os dados certos antes
+ * de falar com o servidor. Não é prova de identidade: quem autoriza é o cookie, conferido no Convex.
  */
 export type Session = { kind: "guest"; id: string } | { kind: "user"; id: string; name: string; email: string };
 
@@ -33,3 +32,9 @@ export function setSession(session: Session | null) {
   }
   sessionStore.setState(() => session);
 }
+
+if (typeof window !== "undefined")
+  // Sair numa aba vale para todas: a outra recarrega e abre no estado novo.
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEY && event.newValue !== event.oldValue) location.reload();
+  });

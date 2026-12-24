@@ -1,8 +1,7 @@
 /** Dias são textos `AAAA-MM-DD`: comparam em ordem e não mudam com o fuso. */
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export const toDay = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const toDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 export const today = () => toDay(new Date());
 
@@ -50,8 +49,7 @@ const dayShort = format({ day: "numeric", month: "short" });
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export const formatMonth = (month: string) =>
-  `${capitalize(monthLong(`${month}-01`))} de ${month.slice(0, 4)}`;
+export const formatMonth = (month: string) => `${capitalize(monthLong(`${month}-01`))} de ${month.slice(0, 4)}`;
 export const formatMonthName = (month: string) => monthLong(`${month}-01`);
 export const formatMonthShort = (month: string) => monthShort(`${month}-01`).replace(".", "");
 export const formatDayShort = (day: string) => dayShort(day).replace(".", "");

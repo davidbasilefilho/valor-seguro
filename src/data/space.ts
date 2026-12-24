@@ -1,10 +1,10 @@
 import { createCollection, createTransaction, type Collection } from "@tanstack/db";
-import { IndexedDBAdapter, startOfflineExecutor, WebLocksLeader, type OfflineExecutor } from "@tanstack/offline-transactions";
+import { startOfflineExecutor, WebLocksLeader, type OfflineExecutor } from "@tanstack/offline-transactions";
 import { createStore } from "@tanstack/react-store";
 
 import { TABLE_NAMES, type TableName, type Tables } from "../domain/types";
 import type { Cloud } from "./cloud";
-import { memoryDisk, openDisk, outboxName, type Change, type Disk } from "./disk";
+import { memoryDisk, openDisk, openOutbox, outboxName, type Change, type Disk } from "./disk";
 
 export type Status = "local" | "connecting" | "synced" | "offline" | "expired";
 
@@ -57,9 +57,8 @@ function createTable<Name extends TableName>(spaceId: string, table: Name, rows:
 }
 
 /**
- * Os dados de uma pessoa neste aparelho. A tela lê das coleções, que nascem
- * cheias com o que está no disco. Uma escrita aparece na hora (camada otimista
- * do TanStack DB), entra na fila durável e sobe; a confirmação volta pelo mesmo
+ * Os dados de uma pessoa neste aparelho. A tela lê das coleções, que nascem cheias com o que está no disco. Uma escrita
+ * aparece na hora (camada otimista do TanStack DB), entra na fila durável e sobe; a confirmação volta pelo mesmo
  * caminho das mudanças de outros aparelhos, e só então a camada otimista sai.
  */
 export class Space {
@@ -114,7 +113,10 @@ export class Space {
     }
   }
 
-  /** Recebe o que mudou no servidor depois do cursor. O disco pode ficar para trás: na próxima abertura o mesmo trecho desce de novo. */
+  /**
+   * Recebe o que mudou no servidor depois do cursor. O disco pode ficar para trás: na próxima abertura o mesmo trecho
+   * desce de novo.
+   */
   receive(changes: readonly Change[], cursor: number) {
     if (cursor <= this.#cursor) return;
     this.#show(changes);
@@ -145,9 +147,11 @@ export class Space {
       (cloud) => this.#stops.push(cloud.start(this)),
       () => this.status.setState(() => "offline")
     );
+    const outbox = openOutbox(this.id);
+    this.#stops.push(() => outbox.close());
     this.#executor = startOfflineExecutor({
       collections: this.collections,
-      storage: new IndexedDBAdapter(outboxName(this.id), "transactions"),
+      storage: outbox,
       // Uma trava por conta: outra aba com outra conta tem a própria fila.
       leaderElection: WebLocksLeader.isSupported() ? new WebLocksLeader(outboxName(this.id)) : undefined,
       mutationFns: {
@@ -161,9 +165,8 @@ export class Space {
   }
 
   /**
-   * Aplica uma escrita. Resolve quando ela está salva (no servidor, ou no
-   * aparelho para quem usa sem conta) e rejeita se o servidor a recusou, com a
-   * tela já de volta ao que era.
+   * Aplica uma escrita. Resolve quando ela está salva (no servidor, ou no aparelho para quem usa sem conta) e rejeita
+   * se o servidor a recusou, com a tela já de volta ao que era.
    */
   async mutate(write: (collections: Collections) => void) {
     if (this.kind === "guest") {
@@ -208,8 +211,8 @@ export class Space {
   }
 
   async close() {
-    for (const stop of this.#stops) stop();
     this.#executor?.dispose();
+    for (const stop of this.#stops) stop();
     this.#channel?.close();
     this.#disk.close();
     await Promise.all(TABLE_NAMES.map((name) => this.collections[name].cleanup()));

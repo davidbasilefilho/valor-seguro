@@ -1,5 +1,5 @@
 import { addDays, fromDay, makeDay } from "./dates";
-import { parseMoney } from "./money";
+import { formatDecimal, parseMoney } from "./money";
 import { normalize } from "./text";
 import type { Kind, Tag, Transaction } from "./types";
 
@@ -80,10 +80,7 @@ function findAmount(text: string) {
   );
 }
 
-/**
- * Lê um lançamento escrito numa frase: "mercado 84,90 ontem #casa". O que não é
- * valor, data nem rótulo vira o título.
- */
+/** Lê um lançamento escrito numa frase: "mercado 84,90 ontem #casa". O que não é valor, data nem rótulo vira o título. */
 export function parseQuickEntry(input: string, { today, tags, history }: Context): QuickEntry {
   let text = ` ${input} `;
   const tagIds: string[] = [];
@@ -122,7 +119,11 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
 
   const sign = amount?.match[1];
   const kind: Kind =
-    sign === "+" ? "income" : sign === "-" ? "expense" : (previous?.kind ?? (INCOME_WORDS.test(key) ? "income" : "expense"));
+    sign === "+"
+      ? "income"
+      : sign === "-"
+        ? "expense"
+        : (previous?.kind ?? (INCOME_WORDS.test(key) ? "income" : "expense"));
   return {
     title,
     amountCents: amount?.cents ?? null,
@@ -132,4 +133,34 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
     newTags,
     learned,
   };
+}
+
+/** Os lançamentos que mais se repetem, com o último valor, prontos para preencher a frase. */
+export function frequentEntries(history: readonly Transaction[], since: string, limit = 4): string[] {
+  const groups = new Map<string, { latest: Transaction; count: number }>();
+  for (const item of history) {
+    if (item.date < since) break;
+    const key = normalize(item.title);
+    const group = groups.get(key);
+    if (group) group.count += 1;
+    else groups.set(key, { latest: item, count: 1 });
+  }
+  return [...groups.values()]
+    .filter(({ count }) => count > 1)
+    .toSorted((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map(({ latest }) => `${latest.title} ${formatDecimal(latest.amountCents)}`);
+}
+
+const TAG_AT_END = /#([\p{L}\p{N}_-]*)$/u;
+
+/** Rótulos que completam o `#` que está sendo escrito no fim da frase. */
+export function tagCompletions(input: string, tags: readonly Tag[], limit = 5): { tag: Tag; text: string }[] {
+  const match = TAG_AT_END.exec(input);
+  if (!match) return [];
+  const start = normalize(match[1]!.replaceAll("_", " "));
+  return tags
+    .filter((tag) => normalize(tag.name).startsWith(start))
+    .slice(0, limit)
+    .map((tag) => ({ tag, text: `${input.slice(0, match.index)}#${tag.name.replaceAll(" ", "_")} ` }));
 }

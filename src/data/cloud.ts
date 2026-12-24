@@ -25,6 +25,18 @@ const toOp = ({ table, id, value }: Change) => {
   return { table, id, value: fields };
 };
 
+/** Espera um tempo, ou menos se a rede voltar antes. */
+const networkOr = (wait: number) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      removeEventListener("online", done);
+      resolve();
+    };
+    const timer = setTimeout(done, wait);
+    addEventListener("online", done);
+  });
+
 export function createCloud(url: string): Cloud {
   const client = new ConvexClient(url);
   let signIn = () => {};
@@ -45,7 +57,10 @@ export function createCloud(url: string): Cloud {
         );
       };
 
-      /** Pede só o que veio depois do cursor. Cada entrega avança o cursor e refaz o pedido a partir dele, então nada desce duas vezes. */
+      /**
+       * Pede só o que veio depois do cursor. Cada entrega avança o cursor e refaz o pedido a partir dele, então nada
+       * desce duas vezes.
+       */
       const watch = () => {
         stopWatching();
         if (stopped) return;
@@ -78,13 +93,20 @@ export function createCloud(url: string): Cloud {
 
       client.setAuth(
         async () => {
-          const response = await fetch(TOKEN_URL, { credentials: "same-origin" });
-          if (response.status === 401) {
-            space.status.setState(() => "expired");
-            return null;
+          // O Convex pede o token uma vez só: sem rede ou com o servidor fora, quem insiste é este laço.
+          for (let wait = 1_000; !stopped; wait = Math.min(wait * 2, 30_000)) {
+            const response = await fetch(TOKEN_URL, { credentials: "same-origin" }).catch(() => null);
+            if (response?.status === 401) {
+              space.status.setState(() => "expired");
+              return null;
+            }
+            if (response?.ok) {
+              const { token }: { token: string } = await response.json();
+              return token;
+            }
+            await networkOr(wait);
           }
-          if (!response.ok) throw new Error(`Sessão: ${response.status}`);
-          return ((await response.json()) as { token: string }).token;
+          return null;
         },
         (authenticated) => {
           if (!authenticated) return;
