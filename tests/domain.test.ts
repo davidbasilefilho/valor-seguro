@@ -1,0 +1,141 @@
+import { describe, expect, test } from "bun:test";
+
+import { budgetStatus } from "../src/domain/budgets";
+import { addMonths, formatDay, makeDay, monthRange } from "../src/domain/dates";
+import { toCsv } from "../src/domain/export";
+import { parseMoney } from "../src/domain/money";
+import { parseQuickEntry } from "../src/domain/quick-entry";
+import { cumulativeSpend, monthlyTotals, spendByTag } from "../src/domain/summary";
+import type { Budget, Tag, Transaction } from "../src/domain/types";
+
+const today = "2026-12-24"; // quinta-feira
+const tags: Tag[] = [
+  { id: "t-casa", name: "Casa", color: "onca" },
+  { id: "t-saude", name: "Saúde", color: "beija" },
+];
+let created = 0;
+const tx = (fields: Partial<Transaction>): Transaction => ({
+  id: `x${++created}`,
+  title: "Mercado",
+  notes: "",
+  kind: "expense",
+  amountCents: 1000,
+  date: today,
+  tagIds: [],
+  createdAt: created,
+  ...fields,
+});
+const parse = (text: string, history: Transaction[] = []) => parseQuickEntry(text, { today, tags, history });
+
+test.each([
+  ["84,90", 8490],
+  ["84,9", 8490],
+  ["1.500", 150000],
+  ["1.234,56", 123456],
+  ["12.50", 1250],
+  ["R$ 10", 1000],
+  ["0", null],
+  ["abc", null],
+  ["1,234", null],
+])("parseMoney(%s)", (text, cents) => expect(parseMoney(text)).toBe(cents as number));
+
+describe("lançamento rápido", () => {
+  test("lê valor, data e rótulo em qualquer ordem", () => {
+    expect(parse("mercado 84,90 ontem #casa")).toMatchObject({
+      title: "Mercado",
+      amountCents: 8490,
+      date: "2026-12-23",
+      tagIds: ["t-casa"],
+      kind: "expense",
+    });
+    expect(parse("#saude ontem 30 farmácia")).toMatchObject({ title: "Farmácia", amountCents: 3000, tagIds: ["t-saude"] });
+  });
+  test.each([
+    ["pão 5 anteontem", "2026-12-22"],
+    ["pão 5 12/11", "2026-11-12"],
+    ["pão 5 12/11/25", "2025-11-12"],
+    ["pão 5 dia 30", "2026-11-30"],
+    ["pão 5 na terça", "2026-12-22"],
+    ["pão 5 quinta", "2026-12-17"],
+    ["pão 5", today],
+  ])("data de %s", (text, date) => {
+    expect(parse(text)).toMatchObject({ title: "Pão", amountCents: 500, date });
+  });
+  test("escolhe o valor entre vários números", () => {
+    expect(parse("3 pizzas 90")).toMatchObject({ title: "3 pizzas", amountCents: 9000 });
+    expect(parse("cinema 24,50 sala 7")).toMatchObject({ title: "Cinema sala 7", amountCents: 2450 });
+    expect(parse("R$ 40 linha 12")).toMatchObject({ title: "Linha 12", amountCents: 4000 });
+  });
+  test("sinal e palavras de entrada", () => {
+    expect(parse("+200 pix da Bia")).toMatchObject({ kind: "income", amountCents: 20000, title: "Pix da Bia" });
+    expect(parse("salário 5.000")).toMatchObject({ kind: "income", amountCents: 500000 });
+  });
+  test("aprende rótulo e tipo com o último igual, sem passar por cima do que foi escrito", () => {
+    const history = [tx({ title: "MERCADO", tagIds: ["t-casa", "apagado"] })];
+    expect(parse("mercado 10", history)).toMatchObject({ tagIds: ["t-casa"], learned: true });
+    expect(parse("mercado 10 #saúde", history)).toMatchObject({ tagIds: ["t-saude"], learned: false });
+  });
+  test("rótulo novo e texto incompleto", () => {
+    expect(parse("ração 90 #pet")).toMatchObject({ newTags: ["pet"], tagIds: [] });
+    expect(parse("merca")).toMatchObject({ title: "Merca", amountCents: null });
+    expect(parse("31/02 5")).toMatchObject({ date: today });
+  });
+});
+
+test("calendário", () => {
+  expect(monthRange("2028-02")).toEqual({ start: "2028-02-01", end: "2028-02-29" });
+  expect(addMonths("2026-01", -1)).toBe("2025-12");
+  expect(makeDay(2026, 2, 31)).toBeNull();
+  expect(formatDay("2026-12-23", today)).toBe("Ontem");
+});
+
+describe("orçamento", () => {
+  const budget: Budget = { id: "b", name: "Casa", limitCents: 80000, tagIds: ["t-casa"], range: null, createdAt: 0 };
+  test("conta só as saídas dos rótulos dentro do mês", () => {
+    const status = budgetStatus(
+      budget,
+      [
+        tx({ tagIds: ["t-casa"], amountCents: 30000 }),
+        tx({ tagIds: ["t-saude"], amountCents: 5000 }),
+        tx({ tagIds: ["t-casa"], amountCents: 900, kind: "income" }),
+        tx({ tagIds: ["t-casa"], amountCents: 700, date: "2026-11-30" }),
+      ],
+      today
+    );
+    expect(status).toMatchObject({ spentCents: 30000, leftCents: 50000, state: "ok" });
+    expect(status.perDayCents).toBe(Math.floor(50000 / 8)); // 24 a 31, com hoje
+  });
+  test("estados", () => {
+    const at = (cents: number, day: string) =>
+      budgetStatus(budget, [tx({ tagIds: ["t-casa"], amountCents: cents, date: "2026-12-01" })], day).state;
+    expect(at(80001, today)).toBe("over");
+    expect(at(60000, "2026-12-05")).toBe("fast");
+    expect(at(60000, "2026-12-28")).toBe("ok");
+    expect(budgetStatus({ ...budget, range: { start: "2026-01-01", end: "2026-01-31" } }, [], today).state).toBe("ended");
+  });
+});
+
+test("resumos somam o total e mantêm meses vazios", () => {
+  const list = [
+    tx({ tagIds: ["t-casa", "t-saude"], amountCents: 100 }),
+    tx({ tagIds: ["apagado"], amountCents: 300, date: "2026-12-02" }),
+    tx({ kind: "income", amountCents: 900, date: "2026-10-05" }),
+  ];
+  expect(spendByTag(list, tags)).toEqual([
+    { tag: null, cents: 300 },
+    { tag: tags[0]!, cents: 100 },
+  ]);
+  expect(monthlyTotals(list, "2026-12", 3).map((item) => [item.month, item.incomeCents, item.expenseCents])).toEqual([
+    ["2026-10", 900, 0],
+    ["2026-11", 0, 0],
+    ["2026-12", 0, 400],
+  ]);
+  const line = cumulativeSpend(list, "2026-12", today);
+  expect(line).toHaveLength(24);
+  expect(line.at(-1)).toEqual({ day: 24, cents: 400 });
+});
+
+test("CSV neutraliza fórmulas", () => {
+  const csv = toCsv([tx({ title: '=HYPERLINK("x")', amountCents: 123456, tagIds: ["t-casa"] })], tags);
+  expect(csv).toContain(`2026-12-24;"'=HYPERLINK(""x"")";-1234,56;"Casa";""`);
+});
