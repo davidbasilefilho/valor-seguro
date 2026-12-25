@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "trailingComma": "es5",
+  "bracketSameLine": true,
+  "jsdoc": true,
+  "sortImports": true,
+  "sortPackageJson": true,
+  "sortTailwindcss": { "stylesheet": "src/styles.css", "functions": ["cn", "cva", "buttonClass"] },
+  "ignorePatterns": [".cloudflare", "convex/_generated", "src/routeTree.gen.ts", "bun.lock"]
+}

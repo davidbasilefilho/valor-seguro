@@ -1,2 +1,23 @@
 [tools]
-bun = "latest"
+bun = "1.5"
+# O plugin da Cloudflare e o `cf` ainda não rodam no Bun.
+node = "24"
+
+[tasks.setup]
+description = "Instala as dependências"
+run = "bun install"
+
+[tasks.dev]
+description = "Backend local do Convex e site em http://localhost:3000"
+depends = ["setup"]
+run = "bun run dev"
+
+[tasks.check]
+description = "Lint, formatação, tipos e testes"
+depends = ["setup"]
+run = "bun run check"
+
+[tasks.build]
+description = "Build de produção"
+depends = ["setup"]
+run = "bun run build"

@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Valor Seguro
 
-## Getting Started
+Anote gastos e entradas numa frase: `mercado 84,90 ontem #casa`. O app abre na hora com o que está no aparelho, funciona sem internet e não pede conta. Com uma conta, os dados acompanham você em outros aparelhos.
 
-First, run the development server:
+## Rodar
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Com o [mise](https://mise.jdx.dev) instalado:
+
+```sh
+mise install
+mise run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+O site abre em `http://localhost:3000`, com um Convex local que não precisa de conta.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Comando           | O que faz                         |
+| ----------------- | --------------------------------- |
+| `bun run check`   | Lint, formatação, tipos e testes  |
+| `bun run build`   | Build de produção                 |
+| `bun run preview` | Serve o build em `localhost:3000` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Como funciona
 
-## Learn More
+- **Site:** TanStack Start no Cloudflare Workers. A capa e as telas de entrada são pré-renderizadas; as telas do app são uma casca estática.
+- **Dados:** TanStack DB sobre o IndexedDB, com uma fila durável de escritas. O Convex guarda a cópia da conta e envia só o que mudou.
+- **Conta:** Better Auth dentro do Convex, acessado pelo mesmo domínio do site.
 
-To learn more about Next.js, take a look at the following resources:
+## Publicar
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+As variáveis estão em `.env.example`. As do Convex são definidas com `bunx convex env set`. Publique primeiro o Convex, depois faça o build com os endereços dele e envie com `bunx cf deploy`.
