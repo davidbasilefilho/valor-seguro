@@ -1,7 +1,7 @@
 import { STARTER_TAGS } from "../domain/starter-tags";
 import { toasts } from "../ui/toasts";
 import { changesToAdopt } from "./adopt";
-import { auth, AuthError, type User } from "./auth";
+import { auth, AuthError, googleProblem, type User } from "./auth";
 import { closeSpace, openSpace } from "./current";
 import { eraseSpace, peekDisk } from "./disk";
 import { sessionStore, setSession } from "./session";
@@ -70,7 +70,9 @@ async function enter({ id, name, email }: User, isNew: boolean) {
   else if (previous && previous.id !== id) await eraseAccount(previous.id);
   setSession({ kind: "user", id, name, email });
   const space = await openSpace();
-  if (space && isNew && previous?.kind !== "guest") void addStarterTags(space).catch(() => undefined);
+  // Recarregar a volta do Google não pode criar os rótulos de novo.
+  if (space && isNew && previous?.kind !== "guest" && previous?.id !== id)
+    void addStarterTags(space).catch(() => undefined);
 }
 
 export async function signIn(email: string, password: string) {
@@ -81,6 +83,32 @@ export async function signIn(email: string, password: string) {
 export async function signUp(name: string, email: string, password: string) {
   await checkPrevious(email);
   await enter(await auth.signUp(name, email, password), true);
+}
+
+/** Leva ao Google. A conta escolhida só é conhecida na volta, em `finishGoogle`. */
+export async function startGoogle() {
+  location.assign(await auth.googleUrl());
+}
+
+let finishing: Promise<void> | undefined;
+
+/** A volta do Google: o cookie já é o da conta escolhida, e falta abrir os dados dela neste aparelho. */
+export function finishGoogle(isNew: boolean) {
+  finishing ??= (async () => {
+    const user = await auth.currentUser();
+    if (!user) throw new AuthError(googleProblem(""));
+    try {
+      await checkPrevious(user.email);
+    } catch (error) {
+      // A conta recusada não fica aberta por trás da que está no aparelho.
+      await auth.signOut();
+      throw error;
+    }
+    await enter(user, isNew);
+  })().finally(() => {
+    finishing = undefined;
+  });
+  return finishing;
 }
 
 /** Fecha e apaga tudo o que é da conta neste aparelho. */
@@ -96,7 +124,7 @@ export async function signOut() {
   await forget();
 }
 
-export async function deleteAccount(password: string) {
+export async function deleteAccount(password?: string) {
   await auth.deleteUser(password);
   await forget();
 }

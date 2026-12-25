@@ -8,7 +8,7 @@ import { Button, buttonClass } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
 import { ToggleGroup } from "../components/ui/toggle-group";
 import { countUnsent, deleteAccount, eraseGuest, signOut } from "../data/account";
-import { AuthError } from "../data/auth";
+import { auth, AuthError } from "../data/auth";
 import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { sessionStore } from "../data/session";
 import { setTheme, themeStore } from "../data/theme";
@@ -182,11 +182,23 @@ function EraseRow() {
 
 function DeleteRow() {
   const [asking, setAsking] = useState(false);
+  // Quem entrou com o Google não tem senha para confirmar.
+  const [hasPassword, setHasPassword] = useState(true);
+  const [opening, startOpening] = useTransition();
+  const ask = () =>
+    startOpening(async () => {
+      try {
+        setHasPassword(await auth.hasPassword());
+        setAsking(true);
+      } catch (error) {
+        failed(error);
+      }
+    });
   const form = useForm({
     defaultValues: { password: "" },
     onSubmit: async ({ value }) => {
       try {
-        await deleteAccount(value.password);
+        await deleteAccount(hasPassword ? value.password : undefined);
         leave();
       } catch (error) {
         failed(error);
@@ -195,7 +207,7 @@ function DeleteRow() {
   });
   return (
     <Row title="Excluir a conta" text="Apaga a conta e todos os dados dela, aqui e no servidor.">
-      <Button variant="destructive" onClick={() => setAsking(true)}>
+      <Button variant="destructive" onClick={ask} disabled={opening}>
         Excluir a conta
       </Button>
       <Dialog open={asking} onOpenChange={setAsking}>
@@ -211,11 +223,15 @@ function DeleteRow() {
               event.preventDefault();
               void form.handleSubmit();
             }}>
-            <form.Field
-              name="password"
-              validators={{ onSubmit: ({ value }) => (value ? undefined : "Escreva a sua senha.") }}>
-              {(field) => <FormField field={field} label="Sua senha" type="password" autoComplete="current-password" />}
-            </form.Field>
+            <Activity mode={hasPassword ? "visible" : "hidden"}>
+              <form.Field
+                name="password"
+                validators={{ onSubmit: ({ value }) => (value || !hasPassword ? undefined : "Escreva a sua senha.") }}>
+                {(field) => (
+                  <FormField field={field} label="Sua senha" type="password" autoComplete="current-password" />
+                )}
+              </form.Field>
+            </Activity>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setAsking(false)}>
                 Cancelar

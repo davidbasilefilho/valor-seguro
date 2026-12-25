@@ -22,6 +22,7 @@ App de finanças pessoais em pt-BR: a pessoa escreve o gasto numa frase e o app 
 - `@tanstack/convex-db-collection` ficou de fora: baixa a consulta inteira a cada mudança e persiste com um SQLite de 1,1 MB. `tests/web-stack.test.ts` registra a escolha.
 - `@tanstack/offline-transactions` também: só uma aba guardava escritas sem rede. A fila fica no IndexedDB da conta; qualquer aba grava nela, e envia a que tem a trava `fila:<conta>`. Só um `Rejected` tira um lote da fila sem ele subir.
 - O token precisa ser da mesma conta do espaço aberto (`fetchToken`), e entrar em outra conta é recusado enquanto a anterior tiver mudanças por enviar. Dados de quem usava sem conta levam o id da conta de destino.
+- O Google nunca se junta sozinho a uma conta com senha (`disableImplicitLinking`): o cadastro não confirma o e-mail, então quem usasse o de outra pessoa ganharia a conta dela. A volta do Google passa por `/entrando`, que confere a conta anterior antes de abrir a nova.
 - Os limites dos campos estão em `src/domain/limits.ts`, e o Convex lê o mesmo arquivo.
 - Escreva por `Space.mutate`, que passa pela fila durável. Uma mudança de formato em `src/domain/types.ts` pede três ajustes juntos: `convex/schema.ts`, `validate` em `convex/sync.ts` e a versão em `src/data/disk.ts`.
 - Sair da conta apaga os bancos dela no aparelho. Uma conexão nova ao IndexedDB precisa fechar em `versionchange`, senão a exclusão fica presa.

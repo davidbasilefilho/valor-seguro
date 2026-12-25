@@ -16,7 +16,7 @@ Object.defineProperty(globalThis, "localStorage", {
 });
 globalThis.requestAnimationFrame = () => 0;
 
-const { adoptGuestData, countUnsent, signIn } = await import("../src/data/account");
+const { adoptGuestData, countUnsent, finishGoogle, signIn } = await import("../src/data/account");
 const { closeSpace, spaceStore } = await import("../src/data/current");
 const { accountOf, fetchToken } = await import("../src/data/cloud");
 const { setSession } = await import("../src/data/session");
@@ -113,6 +113,46 @@ test("sem nada pendente, a conta anterior sai do aparelho", async () => {
   disk.close();
   await signIn("bia2@teste.local", "senha");
   expect(await peekDisk("ana2")).toMatchObject({ transactions: [], cursor: 0 });
+});
+
+const bia = { id: "bia3", name: "Bia", email: "bia3@teste.local" };
+
+test("a volta do Google não troca de conta com mudanças por enviar, e fecha a sessão recusada", async () => {
+  setSession({ kind: "user", id: "ana3", name: "Ana", email: "ana3@teste.local" });
+  const disk = await openDisk("ana3");
+  await disk.enqueue([
+    { key: "k", changes: [{ table: "transactions", id: "aaaaaaaa", value: row("aaaaaaaa", "Feira") }] },
+  ]);
+  disk.close();
+  respond(() => Response.json({ user: bia }));
+  await expect(finishGoogle(false)).rejects.toThrow("uma mudança que não subiu");
+  expect(calls).toEqual(["/api/auth/get-session", "/api/auth/sign-out"]);
+  expect((await peekDisk("ana3"))?.queue).toHaveLength(1);
+});
+
+test("a volta do Google leva o que foi lançado sem conta e cria os rótulos uma vez só", async () => {
+  respond(() => Response.json({ user: bia }));
+  await finishGoogle(true);
+  const tags = () => spaceStore.state!.collections.tags.size;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const first = tags();
+  expect(first).toBeGreaterThan(0);
+  await finishGoogle(true);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(tags()).toBe(first);
+  await closeSpace();
+  setSession(null);
+
+  await guestWith("v-tres", [row("aaaaaaaa", "Padaria")]);
+  respond(() => Response.json({ user: { ...bia, id: "bia4" } }));
+  await finishGoogle(true);
+  expect(await countUnsent("bia4")).toBe(1);
+});
+
+test("sem sessão na volta do Google, nada muda no aparelho", async () => {
+  respond(() => Response.json(null));
+  await expect(finishGoogle(false)).rejects.toThrow("não confirmou");
+  expect(stored.size).toBe(0);
 });
 
 test("o token de outra conta não serve para este espaço", async () => {

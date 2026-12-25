@@ -8,6 +8,12 @@ import { query } from "./_generated/server";
 import authConfig from "./auth.config";
 import { emailEnabled, sendEmail } from "./email";
 
+/** O login com Google só existe quando as duas metades da credencial estão no deployment. */
+const google = () => {
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = process.env;
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+};
+
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 
@@ -33,6 +39,14 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
         });
       },
     },
+    socialProviders: { google: google() ? { ...google()!, prompt: "select_account" } : undefined },
+    account: {
+      // O cadastro com senha não confirma o e-mail: quem usasse o de outra pessoa receberia a conta Google dela junto.
+      accountLinking: { disableImplicitLinking: true },
+      encryptOAuthTokens: true,
+    },
+    // Para onde vai uma volta do Google que não dá nem para reconhecer.
+    onAPIError: { errorURL: `${process.env.SITE_URL}/entrando` },
     user: {
       deleteUser: {
         enabled: true,
@@ -48,6 +62,8 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
       max: 60,
       customRules: {
         "/sign-in/email": { window: 60, max: 8 },
+        // Só leva ao Google; quem confere a senha é ele. O padrão, 3 em 10 segundos, barraria uma casa inteira.
+        "/sign-in/social": { window: 60, max: 10 },
         "/sign-up/email": { window: HOUR, max: 10 },
         "/request-password-reset": { window: HOUR, max: 5 },
       },
@@ -62,5 +78,5 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
 /** O que a tela de entrada pode oferecer neste deployment. */
 export const options = query({
   args: {},
-  handler: () => ({ passwordReset: emailEnabled() }),
+  handler: () => ({ passwordReset: emailEnabled(), google: google() !== null }),
 });

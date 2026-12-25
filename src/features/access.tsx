@@ -2,13 +2,14 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
-import { Activity, useState } from "react";
+import { Activity, useEffect, useState } from "react";
 
 import { Button, buttonClass } from "../components/ui/button";
-import { signIn, signUp } from "../data/account";
-import { auth, AuthError } from "../data/auth";
+import { finishGoogle, signIn, signUp, startGoogle } from "../data/account";
+import { auth, AuthError, googleProblem, loadOptions } from "../data/auth";
 import { Brand } from "../ui/brand";
 import { FormField } from "../ui/form-field";
+import { GoogleMark } from "../ui/google-mark";
 import { Texture } from "../ui/texture";
 import { useSessionKind } from "./session-kind";
 
@@ -66,6 +67,64 @@ const AdoptNote = () => (
   </Activity>
 );
 
+/** Some só quando o servidor diz que não oferece o Google, para o formulário não andar enquanto a página carrega. */
+function GoogleButton() {
+  const [offered, setOffered] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    void loadOptions().then((options) => options && setOffered(options.google));
+  }, []);
+  const go = async () => {
+    setProblem(null);
+    setBusy(true);
+    try {
+      await startGoogle();
+    } catch (error) {
+      setProblem(messageOf(error));
+    }
+    // Quem desiste e volta encontra o botão pronto.
+    setBusy(false);
+  };
+  return (
+    <Activity mode={offered ? "visible" : "hidden"}>
+      <div className="grid gap-3">
+        <Button variant="outline" size="lg" disabled={busy} onClick={() => void go()}>
+          <GoogleMark />
+          Continuar com o Google
+        </Button>
+        <Problem text={problem} />
+        <p className="flex items-center gap-3 pt-2 pb-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+          ou com e-mail e senha
+        </p>
+      </div>
+    </Activity>
+  );
+}
+
+/** Termina a entrada com o Google e abre o painel, ou diz por que não deu. */
+export function GoogleReturnPage({ isNew, error }: { isNew: boolean; error: string | undefined }) {
+  const navigate = useNavigate();
+  const [problem, setProblem] = useState(error === undefined ? null : googleProblem(error));
+  useEffect(() => {
+    if (error !== undefined) return;
+    finishGoogle(isNew).then(
+      () => navigate({ to: "/painel", replace: true }),
+      (reason: unknown) => setProblem(messageOf(reason))
+    );
+  }, [error, isNew, navigate]);
+  return (
+    <Frame title={problem ? "Não deu para entrar" : "Entrando…"}>
+      <Problem text={problem} />
+      <Activity mode={problem ? "visible" : "hidden"}>
+        <Link to="/entrar" replace className={buttonClass({ size: "lg", className: "mt-6" })}>
+          Voltar para a entrada
+        </Link>
+      </Activity>
+    </Frame>
+  );
+}
+
 export function SignInPage() {
   const navigate = useNavigate();
   const [problem, setProblem] = useState<string | null>(null);
@@ -84,6 +143,7 @@ export function SignInPage() {
   return (
     <Frame title="Entrar">
       <AdoptNote />
+      <GoogleButton />
       <form
         noValidate
         method="post"
@@ -139,6 +199,7 @@ export function SignUpPage() {
   return (
     <Frame title="Criar conta">
       <AdoptNote />
+      <GoogleButton />
       <form
         noValidate
         method="post"

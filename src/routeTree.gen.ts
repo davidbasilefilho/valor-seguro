@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as CriarContaRouteImport } from './routes/criar-conta'
+import { Route as EntrandoRouteImport } from './routes/entrando'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as NovaSenhaRouteImport } from './routes/nova-senha'
 import { Route as AppContaRouteImport } from './routes/_app.conta'
@@ -32,6 +33,11 @@ const AppRoute = AppRouteImport.update({
 const CriarContaRoute = CriarContaRouteImport.update({
   id: '/criar-conta',
   path: '/criar-conta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrandoRoute = EntrandoRouteImport.update({
+  id: '/entrando',
+  path: '/entrando',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrarRoute = EntrarRouteImport.update({
@@ -73,6 +79,7 @@ const AppRotulosRoute = AppRotulosRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/criar-conta': typeof CriarContaRoute
+  '/entrando': typeof EntrandoRoute
   '/entrar': typeof EntrarRoute
   '/nova-senha': typeof NovaSenhaRoute
   '/conta': typeof AppContaRoute
@@ -84,6 +91,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/criar-conta': typeof CriarContaRoute
+  '/entrando': typeof EntrandoRoute
   '/entrar': typeof EntrarRoute
   '/nova-senha': typeof NovaSenhaRoute
   '/conta': typeof AppContaRoute
@@ -97,6 +105,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/criar-conta': typeof CriarContaRoute
+  '/entrando': typeof EntrandoRoute
   '/entrar': typeof EntrarRoute
   '/nova-senha': typeof NovaSenhaRoute
   '/_app/conta': typeof AppContaRoute
@@ -110,6 +119,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/criar-conta'
+    | '/entrando'
     | '/entrar'
     | '/nova-senha'
     | '/conta'
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/criar-conta'
+    | '/entrando'
     | '/entrar'
     | '/nova-senha'
     | '/conta'
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/criar-conta'
+    | '/entrando'
     | '/entrar'
     | '/nova-senha'
     | '/_app/conta'
@@ -146,6 +158,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   CriarContaRoute: typeof CriarContaRoute
+  EntrandoRoute: typeof EntrandoRoute
   EntrarRoute: typeof EntrarRoute
   NovaSenhaRoute: typeof NovaSenhaRoute
 }
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       path: '/criar-conta'
       fullPath: '/criar-conta'
       preLoaderRoute: typeof CriarContaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrando': {
+      id: '/entrando'
+      path: '/entrando'
+      fullPath: '/entrando'
+      preLoaderRoute: typeof EntrandoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrar': {
@@ -247,6 +267,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   CriarContaRoute: CriarContaRoute,
+  EntrandoRoute: EntrandoRoute,
   EntrarRoute: EntrarRoute,
   NovaSenhaRoute: NovaSenhaRoute,
 }

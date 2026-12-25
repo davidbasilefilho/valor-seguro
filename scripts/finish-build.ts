@@ -77,7 +77,7 @@ await Bun.write(
 // As telas do app recebem a casca direto dos arquivos, sem acordar o Worker. Fica fora de `public/` porque, durante a
 // pré-renderização, a casca ainda não existe.
 const redirects = [
-  ...["/painel", "/lancamentos", "/orcamentos", "/rotulos", "/conta", "/nova-senha"].map(
+  ...["/painel", "/lancamentos", "/orcamentos", "/rotulos", "/conta", "/nova-senha", "/entrando"].map(
     (path) => `${path} /_shell 200`
   ),
   // Endereços da versão anterior.
