@@ -131,8 +131,11 @@ const add = async (p, t) => {
   await a.goto(B + "/conta");
   await a.getByRole("button", { name: "Sair" }).click();
   await a.waitForURL(B + "/");
-  const left = await a.evaluate(async () => [(await indexedDB.databases()).map((d) => d.name), { ...localStorage }]);
-  ok(left[0].length === 0 && !left[1]["vs:sessao"], "sair apaga tudo do aparelho " + JSON.stringify(left));
+  const left = await a.evaluate(async () => [
+    (await indexedDB.databases()).map((d) => d.name),
+    Object.keys(localStorage),
+  ]);
+  ok(left[0].length === 0 && !left[1].includes("vs:sessao"), "sair apaga tudo do aparelho " + JSON.stringify(left));
   await a.goto(B + "/criar-conta");
   await a.getByLabel("Nome").fill("Beto");
   await a.getByLabel("E-mail").fill("b" + mail);

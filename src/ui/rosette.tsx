@@ -78,10 +78,10 @@ export function Rosette({ rings, petals, className }: RosetteShape & { className
   const theme = useSelector(themeStore, (state) => state);
   const key = `${petals}|${rings.map((ring) => `${ring.color}:${ring.share.toFixed(3)}`).join("|")}`;
 
-  // oxlint-disable-next-line react/exhaustive-effect-dependencies
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     const next = { rings, petals };
     const previous = shown.current;
     shown.current = next;

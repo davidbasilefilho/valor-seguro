@@ -9,7 +9,7 @@ const PUBLIC = /\/convex\/(jwks|\.well-known\/openid-configuration)$/;
  * Com `PROXY_SECRET` definido, só o Worker fala com o login. Sem isso, quem chamasse o Convex direto escolheria o
  * próprio IP e escaparia do limite de tentativas.
  */
-function isTrusted(request: Request) {
+export function isTrusted(request: Request) {
   const secret = process.env.PROXY_SECRET;
   return !secret || PUBLIC.test(new URL(request.url).pathname) || request.headers.get("x-proxy-secret") === secret;
 }

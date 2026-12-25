@@ -1,3 +1,39 @@
+# Valor Seguro
+
+App de finanças pessoais em pt-BR: a pessoa escreve o gasto numa frase e o app abre na hora, com ou sem internet. Textos de tela, comentários e nomes de teste são em português; identificadores, em inglês.
+
+## Comandos
+
+- `bun run dev`: Convex local e site em `localhost:3000`. `bun run check`: lint, formatação, tipos e testes. `bun run build` e `bun run preview`: produção local.
+- `node scripts/navegador/fluxo.cjs`: roteiro de ponta a ponta contra `localhost:3000`, com o build de produção servido e o Convex local no ar. Rode ao mexer em `src/data`, `convex` ou `public/sw.js`; os testes do Bun não cobrem o navegador.
+- Convex só por `scripts/convex-local.ts`: ele ignora chaves do ambiente e recusa deployments que não sejam locais. Publicar site ou backend depende do ok do dono.
+- O Vite e o `cf` rodam no Node porque o plugin da Cloudflare não aceita o Bun. A configuração do Worker é `cloudflare.config.ts`; a versão 2 do plugin não lê `wrangler.jsonc`.
+
+## Onde fica cada coisa
+
+- `src/domain`: regras puras (dinheiro em centavos, datas `AAAA-MM-DD`, leitura da frase). Sem React nem armazenamento.
+- `src/data`: espaço da pessoa no aparelho, sincronização e sessão. `src/features`: telas. `src/ui`: peças do design. `src/components/ui`: shadcn sobre Base UI.
+- `convex/sync.ts`: as duas únicas funções de dados, `changes` e `push`. Toda leitura e escrita parte da identidade da sessão, nunca de um id vindo do cliente.
+
+## Dados
+
+- A tela lê das coleções do TanStack DB, que nascem cheias do IndexedDB. Uma tela nova não espera a rede nem mostra carregamento para dados que já estão no aparelho.
+- Cada escrita no servidor ganha uma revisão crescente por pessoa. O aparelho pede só o que veio depois do seu cursor; exclusões deixam uma marca, e a escrita otimista sai quando a revisão dela chega.
+- `@tanstack/convex-db-collection` ficou de fora: baixa a consulta inteira a cada mudança e persiste com um SQLite de 1,1 MB. `tests/web-stack.test.ts` registra a escolha.
+- Escreva por `Space.mutate`, que passa pela fila durável. Uma mudança de formato em `src/domain/types.ts` pede três ajustes juntos: `convex/schema.ts`, o validador em `convex/sync.ts` e a versão em `src/data/disk.ts`.
+- Sair da conta apaga os bancos dela no aparelho. Uma conexão nova ao IndexedDB precisa fechar em `versionchange`, senão a exclusão fica presa.
+
+## Interface
+
+- O design parte do papel-moeda: tinta petróleo sobre papel frio, linhas de guilhochê, a largura variável da Archivo. O amarelo (`--realce`) marca só onde a pessoa escreve. As cores estão em `src/styles.css`; a ordem delas em `src/domain/colors.ts` foi validada para daltonismo, então o nome do rótulo acompanha sempre a cor.
+- Mostrar e esconder usa `<Activity>`. Troca de rota anima pelo `defaultViewTransition` do Router; não envolva o `<Outlet>` em `<ViewTransition>`. Atalhos usam o TanStack Hotkeys.
+- Ação reversível acontece na hora e oferece desfazer; confirmação fica para o que não tem volta.
+- Um script inline novo entra sozinho no CSP, porque `scripts/finish-build.ts` calcula os hashes. Um endereço externo novo precisa entrar na política desse arquivo.
+
+## Versões
+
+A versão é `0.Y.Z` e precisa ser maior que a da `main`. As faixas de dependência são carets zerados (`^2.0.0`, `^0.4.0`); depois de um `bun add`, reescreva a faixa. Os testes cobram os dois.
+
 <!-- BEGIN:convex-agent-rules -->
 
 ## This is NOT the Convex you know
