@@ -26,7 +26,12 @@ const add = async (p, t) => {
   };
   const [ca, a] = await mk("A");
   const mail = `a${Date.now()}@teste.local`;
-  await a.goto(B);
+  for (const tela of ["/criar-conta", "/entrar", "/nova-senha"]) {
+    await a.goto(B + tela);
+    await a.getByRole("link", { name: "Voltar ao início" }).click();
+    await a.locator("#experimente").waitFor();
+  }
+  ok(true, "as telas de entrada têm volta para o início");
   await a.fill("#experimente", "padaria 12,50 ontem #cafés");
   await a.getByRole("button", { name: "Começar a usar" }).click();
   await a.waitForURL("**/painel");
@@ -54,7 +59,13 @@ const add = async (p, t) => {
   await a.getByText("de R$ 1.500").waitFor();
   ok(true, "orçamento criado");
   await a.goto(B + "/criar-conta");
-  ok(await a.getByText("vai junto para a conta").isVisible(), "avisa que os dados vão junto");
+  // O aviso depende da sessão deste aparelho, que só é lida depois da hidratação.
+  await a.getByText("vai junto para a conta").waitFor();
+  ok(true, "avisa que os dados vão junto");
+  await a.getByRole("link", { name: "Voltar ao painel" }).click();
+  await a.waitForURL("**/painel");
+  ok(true, "quem já usa o app volta ao painel");
+  await a.goto(B + "/criar-conta");
   await a.getByLabel("Nome").fill("Ana");
   await a.getByLabel("E-mail").fill(mail);
   await a.getByLabel("Senha").fill("curta");

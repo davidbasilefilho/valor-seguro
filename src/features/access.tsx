@@ -1,6 +1,8 @@
+import { IconArrowLeft } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
+import { cn } from "cn";
 import { Activity, useState, useSyncExternalStore } from "react";
 
 import { Button } from "../components/ui/button";
@@ -21,25 +23,36 @@ const email = ({ value }: { value: string }) =>
 const newPassword = ({ value }: { value: string }) =>
   value.length >= 10 ? undefined : "A senha precisa de pelo menos 10 caracteres.";
 
-/** Falso na página pronta que vem do servidor e até a hidratação, para o HTML das duas bater. */
-const useIsGuest = () => {
+/**
+ * Quem usa o app neste aparelho. Vazio na página pronta que vem do servidor e até a hidratação, para o HTML das duas
+ * bater.
+ */
+const useSessionKind = () => {
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false
   );
-  const guest = useSelector(sessionStore, (session) => session?.kind === "guest");
-  return mounted && guest;
+  const kind = useSelector(sessionStore, (session) => session?.kind);
+  return mounted ? kind : undefined;
 };
 
+const HOME = { to: "/", label: "Voltar ao início" } as const;
+
 function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+  // Quem já usa o app volta para as próprias telas, e não para a capa.
+  const back = useSessionKind() ? ({ to: "/painel", label: "Voltar ao painel" } as const) : HOME;
   return (
     <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden px-5 py-10">
       <Waves className="absolute inset-x-0 top-1/2 -z-10 h-[70vh] w-full -translate-y-1/2 opacity-15" />
       <div className="w-full max-w-md rounded-lg border bg-card p-6 sm:p-8">
-        <Link to="/" className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <Brand />
-        </Link>
+          <Link to={back.to} className={cn(link, "inline-flex min-h-11 items-center gap-1.5 text-sm")}>
+            <IconArrowLeft aria-hidden className="size-4" />
+            {back.label}
+          </Link>
+        </div>
         <h1 className="mt-7 mb-6 text-3xl titulo">{title}</h1>
         {children}
       </div>
@@ -54,7 +67,7 @@ const Problem = ({ text }: { text: string | null }) => (
 );
 
 const AdoptNote = () => (
-  <Activity mode={useIsGuest() ? "visible" : "hidden"}>
+  <Activity mode={useSessionKind() === "guest" ? "visible" : "hidden"}>
     <p className="mb-5 rounded-md bg-muted px-4 py-3 text-sm">
       O que você já lançou neste aparelho vai junto para a conta.
     </p>
