@@ -49,7 +49,9 @@ const dayShort = format({ day: "numeric", month: "short" });
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export const formatMonth = (month: string) => `${capitalize(monthLong(`${month}-01`))} de ${month.slice(0, 4)}`;
+/** No meio de uma frase: "outubro de 2026". */
+export const formatMonthInline = (month: string) => `${monthLong(`${month}-01`)} de ${month.slice(0, 4)}`;
+export const formatMonth = (month: string) => capitalize(formatMonthInline(month));
 export const formatMonthName = (month: string) => monthLong(`${month}-01`);
 export const formatMonthShort = (month: string) => monthShort(`${month}-01`).replace(".", "");
 export const formatDayShort = (day: string) => dayShort(day).replace(".", "");

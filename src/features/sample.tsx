@@ -1,13 +1,13 @@
 import { cn } from "cn";
 
+import { COMMON_TAGS } from "../domain/common-tags";
 import { addDays, formatDayNear } from "../domain/dates";
 import { formatMoney } from "../domain/money";
-import { STARTER_TAGS } from "../domain/starter-tags";
 import type { Budget, Tag, Transaction } from "../domain/types";
 import { TagName } from "../ui/tag-mark";
 
-/** Os rótulos com que o app começa, para a demonstração entender `#mercado`. */
-export const SAMPLE_TAGS: readonly Tag[] = STARTER_TAGS.map((tag) => ({ ...tag, id: tag.name }));
+/** Os rótulos mais comuns, para a demonstração entender `#mercado`. */
+export const SAMPLE_TAGS: readonly Tag[] = COMMON_TAGS.map((tag) => ({ ...tag, id: tag.name }));
 
 /** O mês de exemplo: o que foi, quanto, há quantos dias e o rótulo. */
 const MONTH: readonly (readonly [string, number, number, string, "income"?])[] = [
@@ -60,7 +60,8 @@ export function SampleRow({
   tags?: readonly Tag[];
   day: string;
   className?: string;
-  missing?: boolean;
+  /** Por que ainda não há um valor. */
+  missing?: string;
 }) {
   const income = item.kind === "income";
   return (
@@ -77,7 +78,7 @@ export function SampleRow({
         </p>
       </div>
       <p className={cn("shrink-0 font-semibold valores", income && "text-entrada", missing && "font-normal")}>
-        {missing ? "falta o valor" : `${income ? "+" : "-"}${formatMoney(item.amountCents)}`}
+        {missing ? missing : `${income ? "+" : "-"}${formatMoney(item.amountCents)}`}
       </p>
     </li>
   );

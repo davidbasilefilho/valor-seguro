@@ -17,6 +17,7 @@ export function TagPicker({
   onChange,
   newTags,
   onNewTags,
+  suggestion,
 }: {
   legend: string;
   hint?: string;
@@ -24,19 +25,21 @@ export function TagPicker({
   except?: ReadonlySet<string>;
   tagIds: readonly string[];
   onChange: (ids: string[]) => void;
-  newTags?: readonly string[];
-  onNewTags?: (names: string[]) => void;
+  newTags: readonly string[];
+  onNewTags: (names: string[]) => void;
+  /** Um rótulo que ainda não existe e combina com o que a pessoa escreveu. */
+  suggestion: string | null;
 }) {
   const tags = useTags();
   const [name, setName] = useState("");
+  const offered = suggestion && !newTags.includes(suggestion) ? suggestion : null;
   const add = () => {
     const wanted = name.trim();
     if (!wanted) return;
     const found = tags.find((tag) => normalize(tag.name) === normalize(wanted));
     if (found) {
       if (!tagIds.includes(found.id)) onChange([...tagIds, found.id]);
-    } else if (!newTags?.some((item) => normalize(item) === normalize(wanted)))
-      onNewTags?.([...(newTags ?? []), wanted]);
+    } else if (!newTags.some((item) => normalize(item) === normalize(wanted))) onNewTags([...newTags, wanted]);
     setName("");
   };
   return (
@@ -56,33 +59,37 @@ export function TagPicker({
               {tag.name}
             </Toggle>
           ))}
-        {newTags?.map((item) => (
-          <Toggle key={item} pressed onPressedChange={() => onNewTags?.(newTags.filter((other) => other !== item))}>
+        {newTags.map((item) => (
+          <Toggle key={item} pressed onPressedChange={() => onNewTags(newTags.filter((other) => other !== item))}>
             {item}
           </Toggle>
         ))}
+        <Activity mode={offered ? "visible" : "hidden"}>
+          <Toggle pressed={false} onPressedChange={() => offered && onNewTags([...newTags, offered])}>
+            <IconPlus aria-hidden className="size-4" />
+            {offered}
+          </Toggle>
+        </Activity>
       </div>
-      <Activity mode={onNewTags ? "visible" : "hidden"}>
-        <div className="flex gap-2">
-          <Input
-            aria-label="Nome de um rótulo novo"
-            placeholder="Rótulo novo"
-            value={name}
-            maxLength={40}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              add();
-            }}
-            className="max-w-48 md:h-10"
-          />
-          <Button type="button" variant="outline" onClick={add} disabled={!name.trim()}>
-            <IconPlus aria-hidden />
-            Criar
-          </Button>
-        </div>
-      </Activity>
+      <div className="flex gap-2">
+        <Input
+          aria-label="Nome de um rótulo novo"
+          placeholder="Rótulo novo"
+          value={name}
+          maxLength={40}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            add();
+          }}
+          className="max-w-48 md:h-10"
+        />
+        <Button type="button" variant="outline" onClick={add} disabled={!name.trim()}>
+          <IconPlus aria-hidden />
+          Criar
+        </Button>
+      </div>
       <p className="text-sm text-muted-foreground empty:hidden">{hint}</p>
     </fieldset>
   );

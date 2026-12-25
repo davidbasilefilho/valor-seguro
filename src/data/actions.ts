@@ -2,6 +2,7 @@ import { nextColor } from "../domain/colors";
 import { formatDayNear, today } from "../domain/dates";
 import { fitBudget, fitTag, fitTransaction } from "../domain/limits";
 import { formatMoney } from "../domain/money";
+import { commonTag } from "../domain/tag-words";
 import { normalize } from "../domain/text";
 import type { Budget, TableName, Tables, Tag, Transaction } from "../domain/types";
 import { toasts } from "../ui/toasts";
@@ -48,10 +49,13 @@ function ensureTags(space: Space, names: readonly string[]) {
   const ids = names.map((name) => {
     const found = [...existing, ...created].find((tag) => normalize(tag.name) === normalize(name));
     if (found) return found.id;
+    const used = [...existing, ...created].map((item) => item.color);
+    const common = commonTag(name);
+    const own = common && normalize(common.name) === normalize(name) && !used.includes(common.color);
     const tag: Tag = fitTag({
       id: crypto.randomUUID(),
       name: name.charAt(0).toUpperCase() + name.slice(1),
-      color: nextColor([...existing, ...created].map((item) => item.color)),
+      color: own ? common.color : nextColor(used),
     });
     created.push(tag);
     return tag.id;
@@ -70,7 +74,14 @@ export function addTransaction(space: Space, { newTags, ...draft }: TransactionD
   });
   const day = draft.date === today() ? "" : `, ${formatDayNear(draft.date, today()).toLowerCase()}`;
   undoable(`${draft.title}, ${formatMoney(draft.amountCents)}${day}`, () =>
-    write(space, ({ transactions }) => void transactions.delete(id))
+    write(space, ({ tags, transactions, budgets }) => {
+      transactions.delete(id);
+      // O rótulo que nasceu com ele vai junto, se nada mais o usa.
+      const inUse = new Set(
+        [...transactions.toArray, ...budgets.toArray].flatMap((item) => (item.id === id ? [] : item.tagIds))
+      );
+      for (const tag of created) if (tags.has(tag.id) && !inUse.has(tag.id)) tags.delete(tag.id);
+    })
   );
 }
 
@@ -88,11 +99,17 @@ export function saveTransaction(space: Space, id: string, { newTags, ...draft }:
 export const removeTransaction = (space: Space, row: Transaction) =>
   remove(space, "transactions", row, `${row.title} foi apagado`);
 
-export const saveBudget = (space: Space, id: string | null, draft: Omit<Budget, "id" | "createdAt">) =>
-  write(space, ({ budgets }) => {
+type BudgetDraft = Omit<Budget, "id" | "createdAt"> & { newTags: string[] };
+
+export function saveBudget(space: Space, id: string | null, { newTags, ...rest }: BudgetDraft) {
+  const { ids, created } = ensureTags(space, newTags);
+  const draft = { ...rest, tagIds: [...rest.tagIds, ...ids] };
+  write(space, ({ tags, budgets }) => {
+    for (const tag of created) tags.insert(tag);
     if (id) budgets.update(id, (row) => void Object.assign(row, fitBudget(draft)));
     else budgets.insert({ ...fitBudget(draft), id: crypto.randomUUID(), createdAt: Date.now() });
   });
+}
 
 export const removeBudget = (space: Space, row: Budget) =>
   remove(space, "budgets", row, `O orçamento ${row.name} foi apagado`);

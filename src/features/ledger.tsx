@@ -144,14 +144,7 @@ export function Ledger({ filters, onChange }: { filters: Filters; onChange: (nex
                       ))}
                   </ul>
                 }
-                action={
-                  <>
-                    <Button onClick={() => newTransaction("expense")}>Anotar um gasto</Button>
-                    <Button variant="outline" onClick={() => newTransaction("income")}>
-                      Anotar uma entrada
-                    </Button>
-                  </>
-                }>
+                action={<Button onClick={() => newTransaction()}>Novo lançamento</Button>}>
                 Tudo o que você gasta e recebe fica aqui, do mais novo ao mais antigo, com busca e filtros.
               </EmptyState>
             )}

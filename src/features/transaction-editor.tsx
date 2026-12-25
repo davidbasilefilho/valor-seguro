@@ -12,7 +12,8 @@ import { addTransaction, removeTransaction, saveTransaction, type TransactionDra
 import { useSpace, useTags, useToday } from "../data/hooks";
 import { addDays } from "../domain/dates";
 import { isDay } from "../domain/limits";
-import { formatDecimal, parseMoney } from "../domain/money";
+import { formatDecimal, moneyError, parseMoney } from "../domain/money";
+import { missingTag } from "../domain/tag-words";
 import type { EntryPart } from "../ui/entry-parts";
 import { DateField, FormField, MoneyField } from "../ui/form-field";
 import { TagPicker } from "../ui/tag-picker";
@@ -121,9 +122,7 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
         )}
       </form.Field>
       <div {...part("amount")}>
-        <form.Field
-          name="amount"
-          validators={{ onSubmit: ({ value }) => (parseMoney(value) ? undefined : "Escreva um valor, como 84,90.") }}>
+        <form.Field name="amount" validators={{ onSubmit: ({ value }) => moneyError(value, "84,90") }}>
           {(field) => <MoneyField field={field} label="Valor" large />}
         </form.Field>
       </div>
@@ -148,12 +147,13 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
         )}
       </form.Field>
       <div {...part("tags")}>
-        <form.Subscribe selector={({ values }) => [values.tagIds, values.newTags] as const}>
-          {([tagIds, newTags]) => (
+        <form.Subscribe selector={({ values }) => [values.tagIds, values.newTags, values.title] as const}>
+          {([tagIds, newTags, title]) => (
             <TagPicker
               legend="Rótulos"
               tagIds={tagIds}
               newTags={newTags}
+              suggestion={missingTag(title, tags)}
               onChange={(ids) => form.setFieldValue("tagIds", ids)}
               onNewTags={(names) => form.setFieldValue("newTags", names)}
             />

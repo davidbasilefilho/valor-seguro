@@ -13,6 +13,9 @@ const buttonVariants = cva(
         destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20 dark:bg-destructive/20",
         /** Sobre a faixa petróleo. */
         faixa: "border-faixa-texto/35 text-faixa-texto hover:bg-faixa-texto/15 focus-visible:ring-faixa-texto/50",
+        /** Sobre a faixa, sem contorno: o foco é só o anel. */
+        faixaLeve:
+          "text-faixa-texto hover:bg-faixa-texto/15 focus-visible:border-transparent focus-visible:ring-faixa-foco",
         faixaForte: "bg-faixa-texto text-faixa hover:bg-faixa-texto/85 focus-visible:ring-faixa-texto/50",
         link: "rounded-sm text-primary underline underline-offset-4 hover:decoration-2",
       },

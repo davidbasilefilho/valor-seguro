@@ -1,4 +1,3 @@
-import { STARTER_TAGS } from "../domain/starter-tags";
 import { toasts } from "../ui/toasts";
 import { changesToAdopt } from "./adopt";
 import { auth, AuthError, googleProblem, type User } from "./auth";
@@ -49,19 +48,13 @@ async function checkPrevious(email: string) {
     );
 }
 
-const addStarterTags = (space: Space) =>
-  space.mutate(({ tags }) => {
-    for (const tag of STARTER_TAGS) tags.insert({ id: crypto.randomUUID(), ...tag });
-  });
-
 /** Começa a usar sem conta: tudo fica só neste aparelho. */
 export async function startAsGuest() {
   setSession({ kind: "guest", id: `v-${crypto.randomUUID()}` });
-  const space = await openSpace();
-  if (space) await addStarterTags(space);
+  await openSpace();
 }
 
-async function enter({ id, name, email }: User, isNew: boolean) {
+async function enter({ id, name, email }: User) {
   const previous = sessionStore.state;
   await closeSpace();
   if (previous?.kind === "guest")
@@ -69,20 +62,17 @@ async function enter({ id, name, email }: User, isNew: boolean) {
   // O aparelho guarda os dados de uma conta por vez.
   else if (previous && previous.id !== id) await eraseAccount(previous.id);
   setSession({ kind: "user", id, name, email });
-  const space = await openSpace();
-  // Recarregar a volta do Google não pode criar os rótulos de novo.
-  if (space && isNew && previous?.kind !== "guest" && previous?.id !== id)
-    void addStarterTags(space).catch(() => undefined);
+  await openSpace();
 }
 
 export async function signIn(email: string, password: string) {
   await checkPrevious(email);
-  await enter(await auth.signIn(email, password), false);
+  await enter(await auth.signIn(email, password));
 }
 
 export async function signUp(name: string, email: string, password: string) {
   await checkPrevious(email);
-  await enter(await auth.signUp(name, email, password), true);
+  await enter(await auth.signUp(name, email, password));
 }
 
 /** Leva ao Google. A conta escolhida só é conhecida na volta, em `finishGoogle`. */
@@ -93,7 +83,7 @@ export async function startGoogle() {
 let finishing: Promise<void> | undefined;
 
 /** A volta do Google: o cookie já é o da conta escolhida, e falta abrir os dados dela neste aparelho. */
-export function finishGoogle(isNew: boolean) {
+export function finishGoogle() {
   finishing ??= (async () => {
     const user = await auth.currentUser();
     if (!user) throw new AuthError(googleProblem(""));
@@ -104,7 +94,7 @@ export function finishGoogle(isNew: boolean) {
       await auth.signOut();
       throw error;
     }
-    await enter(user, isNew);
+    await enter(user);
   })().finally(() => {
     finishing = undefined;
   });

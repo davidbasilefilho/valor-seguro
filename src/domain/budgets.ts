@@ -20,8 +20,14 @@ export const countsIn = (budget: Budget, transaction: Transaction) =>
   transaction.kind === "expense" &&
   (budget.tagIds.length === 0 || transaction.tagIds.some((id) => budget.tagIds.includes(id)));
 
-export function budgetStatus(budget: Budget, transactions: readonly Transaction[], today: string): BudgetStatus {
-  const { start, end } = budget.range ?? monthRange(monthOf(today));
+/** Como vai um limite. Um que renova todo mês é medido no mês pedido, que pode já ter acabado. */
+export function budgetStatus(
+  budget: Budget,
+  transactions: readonly Transaction[],
+  today: string,
+  month = monthOf(today)
+): BudgetStatus {
+  const { start, end } = budget.range ?? monthRange(month);
   let spentCents = 0;
   for (const transaction of transactions)
     if (transaction.date >= start && transaction.date <= end && countsIn(budget, transaction))

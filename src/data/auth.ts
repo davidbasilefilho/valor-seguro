@@ -56,7 +56,6 @@ export const auth = {
         provider: "google",
         disableRedirect: true,
         callbackURL: "/entrando",
-        newUserCallbackURL: "/entrando?novo=1",
         errorCallbackURL: "/entrando",
       })
     ).url,
@@ -80,7 +79,8 @@ export async function loadOptions(): Promise<AuthOptions | null> {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ path: "auth:options", args: {}, format: "json" }),
     });
-    return ((await response.json()) as { value?: AuthOptions }).value ?? null;
+    const { value }: { value?: AuthOptions } = await response.json();
+    return value ?? null;
   } catch {
     return null;
   }

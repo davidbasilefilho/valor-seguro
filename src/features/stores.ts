@@ -2,7 +2,6 @@ import { createStore } from "@tanstack/react-store";
 
 import type { TransactionDraft } from "../data/actions";
 import { today } from "../domain/dates";
-import type { Kind } from "../domain/types";
 import type { EntryPart } from "../ui/entry-parts";
 
 /** A frase que está sendo escrita. Fica fora do componente porque os exemplos também a preenchem. */
@@ -21,5 +20,13 @@ export const editTransaction = (id: string | null, draft: TransactionDraft, focu
 export const closeEditor = () => editor.setState((state) => ({ ...state, open: false }));
 
 /** Abre o formulário em branco. */
-export const newTransaction = (kind: Kind = "expense") =>
-  editTransaction(null, { title: "", notes: "", kind, amountCents: 0, date: today(), tagIds: [], newTags: [] });
+export const newTransaction = () =>
+  editTransaction(null, {
+    title: "",
+    notes: "",
+    kind: "expense",
+    amountCents: 0,
+    date: today(),
+    tagIds: [],
+    newTags: [],
+  });

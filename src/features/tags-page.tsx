@@ -12,7 +12,7 @@ import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { COLORS, colorVar, nextColor } from "../domain/colors";
 import { formatMonthName, monthOf } from "../domain/dates";
 import { formatMoney } from "../domain/money";
-import { inMonth, totalsOf } from "../domain/summary";
+import { inMonth, spendByTag, totalsOf } from "../domain/summary";
 import { normalize } from "../domain/text";
 import type { Tag } from "../domain/types";
 import { Bar } from "../ui/bar";
@@ -20,6 +20,7 @@ import { EmptyState } from "../ui/empty-state";
 import { FormField } from "../ui/form-field";
 import { PageBody, PageTitle } from "../ui/section";
 import { TagDot } from "../ui/tag-mark";
+import { SAMPLE_TAGS, sampleMonth } from "./sample";
 import { ROW_LINE } from "./transaction-row";
 
 type Totals = Record<"spent" | "received", ReadonlyMap<string, number>>;
@@ -33,7 +34,8 @@ type Editing = { open: boolean; tag: Tag | null; round: number };
 export function TagsPage() {
   const tags = useTags();
   const transactions = useTransactions();
-  const month = monthOf(useToday());
+  const today = useToday();
+  const month = monthOf(today);
   const [editing, setEditing] = useState<Editing>({ open: false, tag: null, round: 0 });
   const edit = (tag: Tag | null) => setEditing(({ round }) => ({ open: true, tag, round: round + 1 }));
   const close = () => setEditing((current) => ({ ...current, open: false }));
@@ -48,6 +50,8 @@ export function TagsPage() {
       totals.set(id, (totals.get(id) ?? 0) + amountCents);
     }
 
+  const sampleSpend = spendByTag(sampleMonth(today), SAMPLE_TAGS);
+  const sampleTotal = sampleSpend.reduce((sum, { cents }) => sum + cents, 0);
   const totals = { spent, received };
   const { expenseCents } = totalsOf(inMonth(transactions, month));
 
@@ -68,9 +72,25 @@ export function TagsPage() {
       <PageBody>
         <Activity mode={tags.length === 0 ? "visible" : "hidden"}>
           <div>
-            <EmptyState title="Nenhum rótulo" action={<Button onClick={() => edit(null)}>Criar um rótulo</Button>}>
-              Rótulos juntam gastos parecidos, como mercado ou transporte, para você ver quanto cada parte da vida
-              custa.
+            <EmptyState
+              title="Nenhum rótulo ainda"
+              example={
+                <ul className="esmaecer">
+                  {sampleSpend.map(({ tag, cents }) => (
+                    <li key={tag?.id} className="grid gap-2 border-b border-border/60 py-3.5">
+                      <span className="flex items-center gap-3">
+                        <TagDot color={tag?.color ?? "lobo"} className="size-4" />
+                        <span className="flex-1 font-medium">{tag?.name}</span>
+                        <span className="font-semibold valores">{formatMoney(cents)}</span>
+                      </span>
+                      <Bar share={cents / sampleTotal} color={colorVar(tag?.color ?? "lobo")} />
+                    </li>
+                  ))}
+                </ul>
+              }
+              action={<Button onClick={() => edit(null)}>Criar um rótulo</Button>}>
+              Rótulos juntam gastos parecidos, para você ver quanto cada parte da vida custa. Eles também nascem do que
+              você anota: “uber 20” cria Transporte, e “ração 90 #pet” cria Pet.
             </EmptyState>
           </div>
         </Activity>

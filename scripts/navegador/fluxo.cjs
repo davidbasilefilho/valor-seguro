@@ -65,6 +65,11 @@ const add = async (p, t) => {
   await add(a, "cinema");
   await a.getByText("Falta o valor. Escreva").waitFor();
   ok(true, "avisa que falta o valor");
+  await add(a, "cinema 0");
+  await a.getByText("precisa ser maior que zero").waitFor();
+  await add(a, "cinema 99999999999");
+  await a.getByText("alto demais. O maior").waitFor();
+  ok(true, "um valor que não serve diz por quê");
   await a.fill("#lancar", "");
   await a.focus("#lancar");
   await a.keyboard.type("feira 38,50 ");
@@ -76,13 +81,16 @@ const add = async (p, t) => {
   ok((await a.inputValue("#lancar")).startsWith("feira"), "desfazer do navegador continua valendo");
   await a.fill("#lancar", "");
   await a.keyboard.press("Tab");
-  await a.getByRole("button", { name: "Preencher campos" }).click();
+  await a.getByRole("button", { name: "Novo lançamento" }).click();
   await a.getByLabel("Valor", { exact: true }).pressSequentially("1200");
   await a.getByRole("button", { name: "Entrada" }).click();
   await a.getByLabel("O que foi").fill("Freela");
   await a.getByRole("dialog").getByRole("button", { name: "Lançar", exact: true }).click();
   await row(a, "Freela.*1.200,00").waitFor();
   ok(true, "lança uma entrada pelo formulário");
+  await add(a, "teatro 40");
+  await row(a, "Teatro.*Lazer").waitFor();
+  ok(true, "o rótulo que o título pede nasce com o lançamento");
   await add(a, "show 80 #la");
   await a.waitForFunction(() => document.querySelector("#lancar").value.endsWith("#Lazer "));
   await a.press("#lancar", "Enter");
@@ -110,6 +118,12 @@ const add = async (p, t) => {
   await a.getByRole("button", { name: "Criar orçamento" }).click();
   await a.getByText("de R$ 1.500").waitFor();
   ok(true, "orçamento criado");
+  await a.goto(B + "/painel?mes=2026-01");
+  await a.getByText("Nada lançado em janeiro").waitFor();
+  const vazio = await a.locator("main").innerText();
+  ok(!/R\$ 0|do limite|Ritmo/.test(vazio), "um mês sem lançamentos não mostra zeros nem o orçamento de hoje");
+  await a.getByRole("link", { name: /^Voltar para/ }).click();
+  await row(a, "Régua").waitFor();
   await a.goto(B + "/criar-conta");
   // O aviso depende da sessão deste aparelho, que só é lida depois da hidratação.
   await a.getByText("vai junto para a conta").waitFor();

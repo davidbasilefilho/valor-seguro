@@ -58,15 +58,16 @@ export function EntryField({
   return (
     <div
       className={cn(
-        "group/campo flex flex-wrap items-center gap-2 rounded-lg border-2 border-input bg-card p-2 pl-4 text-foreground transition-[border-color] duration-150 focus-within:border-primary",
+        "group/campo rounded-lg border-2 border-input bg-card px-4 py-2 text-foreground transition-[border-color] duration-150 focus-within:border-primary",
         className,
         invalid && "border-destructive focus-within:border-destructive"
       )}>
-      <div className="min-w-0 flex-1 py-0.5">
-        <Label htmlFor={id} className="text-sm font-normal text-muted-foreground">
-          {label}
-        </Label>
-        <div className="grid">
+      <Label htmlFor={id} className="text-sm font-normal text-muted-foreground">
+        {label}
+      </Label>
+      {/* O botão fica na linha em que se escreve, e não no meio do campo inteiro. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="grid min-w-0 flex-1">
           <span
             aria-hidden
             className={cn(
@@ -111,8 +112,8 @@ export function EntryField({
             )}
           />
         </div>
+        {children}
       </div>
-      {children}
     </div>
   );
 }

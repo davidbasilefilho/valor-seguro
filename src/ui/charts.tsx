@@ -5,7 +5,7 @@ import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 
-import { formatMonth, formatMonthName, formatMonthShort } from "../domain/dates";
+import { formatMonth, formatMonthInline, formatMonthName, formatMonthShort } from "../domain/dates";
 import { formatCompact, formatMoney } from "../domain/money";
 
 const HEIGHT = 220;
@@ -74,7 +74,7 @@ export function PaceChart({
       className="grafico"
       definition={definition}
       height={HEIGHT}
-      ariaLabel={`Gasto acumulado por dia em ${formatMonth(month)}, comparado com ${formatMonthName(previousMonth)}`}
+      ariaLabel={`Gasto acumulado por dia em ${formatMonthInline(month)}, comparado com ${formatMonthName(previousMonth)}`}
     />
   );
 }

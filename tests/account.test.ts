@@ -16,7 +16,17 @@ Object.defineProperty(globalThis, "localStorage", {
 });
 globalThis.requestAnimationFrame = () => 0;
 
-const { adoptGuestData, countUnsent, finishGoogle, signIn } = await import("../src/data/account");
+const { addTransaction } = await import("../src/data/actions");
+const { draftOf } = await import("../src/features/draft");
+const { parseQuickEntry } = await import("../src/domain/quick-entry");
+const { toasts } = await import("../src/ui/toasts");
+const toastsAdded: Parameters<typeof toasts.add>[0][] = [];
+const showToast = toasts.add;
+toasts.add = (toast) => {
+  toastsAdded.push(toast);
+  return showToast(toast);
+};
+const { adoptGuestData, countUnsent, finishGoogle, signIn, startAsGuest } = await import("../src/data/account");
 const { closeSpace, spaceStore } = await import("../src/data/current");
 const { accountOf, fetchToken } = await import("../src/data/cloud");
 const { setSession } = await import("../src/data/session");
@@ -125,33 +135,34 @@ test("a volta do Google não troca de conta com mudanças por enviar, e fecha a 
   ]);
   disk.close();
   respond(() => Response.json({ user: bia }));
-  await expect(finishGoogle(false)).rejects.toThrow("uma mudança que não subiu");
+  await expect(finishGoogle()).rejects.toThrow("uma mudança que não subiu");
   expect(calls).toEqual(["/api/auth/get-session", "/api/auth/sign-out"]);
   expect((await peekDisk("ana3"))?.queue).toHaveLength(1);
 });
 
-test("a volta do Google leva o que foi lançado sem conta e cria os rótulos uma vez só", async () => {
-  respond(() => Response.json({ user: bia }));
-  await finishGoogle(true);
-  const tags = () => spaceStore.state!.collections.tags.size;
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  const first = tags();
-  expect(first).toBeGreaterThan(0);
-  await finishGoogle(true);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(tags()).toBe(first);
-  await closeSpace();
-  setSession(null);
-
+test("a volta do Google leva o que foi lançado sem conta", async () => {
   await guestWith("v-tres", [row("aaaaaaaa", "Padaria")]);
   respond(() => Response.json({ user: { ...bia, id: "bia4" } }));
-  await finishGoogle(true);
+  await finishGoogle();
   expect(await countUnsent("bia4")).toBe(1);
+});
+
+test("quem começa não tem rótulos; um lançamento cria o dele, e desfazer leva os dois", async () => {
+  await startAsGuest();
+  const space = spaceStore.state!;
+  const { tags, transactions } = space.collections;
+  expect(tags.size).toBe(0);
+  const entry = parseQuickEntry("uber 20", { today: "2026-12-24", tags: [], history: [] });
+  addTransaction(space, draftOf(entry, []));
+  expect(tags.toArray).toMatchObject([{ name: "Transporte", color: "tartaruga" }]);
+  expect(transactions.toArray[0]!.tagIds).toEqual([tags.toArray[0]!.id]);
+  (toastsAdded.at(-1)!.actionProps!.onClick as () => void)();
+  expect([tags.size, transactions.size]).toEqual([0, 0]);
 });
 
 test("sem sessão na volta do Google, nada muda no aparelho", async () => {
   respond(() => Response.json(null));
-  await expect(finishGoogle(false)).rejects.toThrow("não confirmou");
+  await expect(finishGoogle()).rejects.toThrow("não confirmou");
   expect(stored.size).toBe(0);
 });
 

@@ -1,4 +1,4 @@
-import { IconCornerDownLeft, IconForms } from "@tabler/icons-react";
+import { IconCornerDownLeft } from "@tabler/icons-react";
 import { useSelector } from "@tanstack/react-store";
 import { cn } from "cn";
 import { Activity, useState } from "react";
@@ -8,6 +8,7 @@ import { EntryField } from "../components/ui/entry-field";
 import { ToggleGroup } from "../components/ui/toggle-group";
 import { addTransaction } from "../data/actions";
 import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
+import { AMOUNT_PROBLEMS } from "../domain/money";
 import { parseQuickEntry, splitEntries, tagCompletions, unfinishedTag } from "../domain/quick-entry";
 import { incomeOnlyTags } from "../domain/summary";
 import { rankTags } from "../domain/tag-words";
@@ -17,7 +18,7 @@ import { TagDot } from "../ui/tag-mark";
 import { draftOf } from "./draft";
 import { KINDS } from "./kinds";
 import { Repeats, useRepeats } from "./repeats";
-import { editTransaction, newTransaction, QUICK_ENTRY_ID, quickText } from "./stores";
+import { editTransaction, QUICK_ENTRY_ID, quickText } from "./stores";
 
 export function focusQuickEntry() {
   const input = document.getElementById(QUICK_ENTRY_ID);
@@ -52,6 +53,12 @@ export function QuickEntryBar() {
   const repeats = useRepeats().length > 0;
   const writing = text.trim() !== "";
   const open = writing || missing || (focused && repeats);
+
+  const problem = entry.amountProblem
+    ? AMOUNT_PROBLEMS[entry.amountProblem].long
+    : writing
+      ? `Falta o valor. Escreva como em “${entry.title || "Padaria"} 12,50”.`
+      : "Escreva o que foi e quanto custou, como em “Padaria 12,50”.";
 
   const clear = () => {
     setText("");
@@ -109,18 +116,10 @@ export function QuickEntryBar() {
               "border-transparent focus-within:border-faixa-foco",
               open && "rounded-b-none border-b-border focus-within:border-b-border"
             )}>
-            <Activity mode={writing ? "hidden" : "visible"}>
-              <Button type="button" variant="outline" aria-label="Preencher campos" onClick={() => newTransaction()}>
-                <IconForms aria-hidden className="size-5" />
-                <span className="hidden sm:inline">Preencher campos</span>
-              </Button>
-            </Activity>
-            <Activity mode={writing ? "visible" : "hidden"}>
-              <Button type="submit">
-                Lançar
-                <IconCornerDownLeft aria-hidden className="hidden md:block" />
-              </Button>
-            </Activity>
+            <Button type="submit">
+              Lançar
+              <IconCornerDownLeft aria-hidden className="hidden md:block" />
+            </Button>
           </EntryField>
           {/* Por cima da página: escrever não empurra o que está embaixo. */}
           <div
@@ -162,9 +161,7 @@ export function QuickEntryBar() {
             </Activity>
             <div id="lancar-ajuda" aria-live="polite" className="empty:hidden">
               <Activity mode={missing ? "visible" : "hidden"}>
-                <p className="text-sm font-medium text-destructive">
-                  Falta o valor. Escreva como em “{entry.title || "Padaria"} 12,50”.
-                </p>
+                <p className="text-sm font-medium text-destructive">{problem}</p>
               </Activity>
             </div>
             <Activity mode={writing && several ? "visible" : "hidden"}>

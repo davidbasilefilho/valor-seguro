@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { budgetStatus } from "../src/domain/budgets";
-import { addMonths, formatDay, makeDay, monthRange } from "../src/domain/dates";
+import { addMonths, formatDay, formatMonth, formatMonthInline, makeDay, monthRange } from "../src/domain/dates";
 import { toCsv } from "../src/domain/export";
-import { moneyAsTyped, parseMoney } from "../src/domain/money";
+import { moneyAsTyped, moneyError, parseMoney } from "../src/domain/money";
 import { moneyInPlace, parseQuickEntry, splitEntries, tagCompletions, unfinishedTag } from "../src/domain/quick-entry";
 import { cumulativeSpend, dailySpend, incomeOnlyTags, monthlyTotals, spendByTag } from "../src/domain/summary";
-import { rankTags } from "../src/domain/tag-words";
+import { missingTag, rankTags } from "../src/domain/tag-words";
 import type { Budget, Tag, Transaction } from "../src/domain/types";
 
 const today = "2026-12-24"; // quinta-feira
@@ -198,6 +198,24 @@ test("na primeira vez, o título já diz o rótulo; depois vale o que a pessoa e
   expect(parse("luz 90", [tx({ title: "Luz" })])).toMatchObject({ tagIds: [] });
 });
 
+test("um rótulo comum nasce com o lançamento, a não ser que a pessoa já tenha recusado", () => {
+  expect(parse("uber 20")).toMatchObject({ newTags: ["Transporte"], learned: true });
+  expect(parse("uber 20 #pet")).toMatchObject({ newTags: ["pet"] });
+  expect(parse("uber 20", [tx({ title: "Táxi", tagIds: ["apagado"] })])).toMatchObject({ newTags: [] });
+  expect(parse("presente 20")).toMatchObject({ newTags: [] });
+  expect(missingTag("Transporte", tags)).toBe("Transporte");
+  expect(missingTag("Casa", tags)).toBeNull();
+});
+
+test("um número que não serve de valor diz por quê", () => {
+  expect(parse("mercado 0")).toMatchObject({ title: "Mercado", amountCents: null, amountProblem: "zero" });
+  expect(parse("mercado 99999999999")).toMatchObject({ amountCents: null, amountProblem: "high" });
+  expect(parse("mercado")).toMatchObject({ amountCents: null, amountProblem: null });
+  expect(parse("coca 0 5")).toMatchObject({ title: "Coca 0", amountCents: 500, amountProblem: null });
+  expect(moneyError("0,00", "800")).toContain("maior que zero");
+  expect(moneyError("", "800")).toBe("Escreva um valor, como 800.");
+});
+
 test("sugere primeiro o rótulo que o título já diz", () => {
   const income = new Set(["t-casa"]);
   const names = (title: string, kind: "income" | "expense") => rankTags(tags, title, kind, income).map(({ id }) => id);
@@ -223,6 +241,7 @@ test("calendário", () => {
   expect(addMonths("2026-01", -1)).toBe("2025-12");
   expect(makeDay(2026, 2, 31)).toBeNull();
   expect(formatDay("2026-12-23", today)).toBe("Ontem");
+  expect([formatMonth("2026-10"), formatMonthInline("2026-10")]).toEqual(["Outubro de 2026", "outubro de 2026"]);
 });
 
 describe("orçamento", () => {
@@ -240,6 +259,15 @@ describe("orçamento", () => {
     );
     expect(status).toMatchObject({ spentCents: 30000, leftCents: 50000, state: "ok" });
     expect(status.perDayCents).toBe(Math.floor(50000 / 8)); // 24 a 31, com hoje
+  });
+  test("um mês que passou é medido nele mesmo", () => {
+    const list = [tx({ tagIds: ["t-casa"], amountCents: 90000 }), tx({ tagIds: ["t-casa"], date: "2026-10-05" })];
+    expect(budgetStatus(budget, list, today, "2026-10")).toMatchObject({
+      start: "2026-10-01",
+      end: "2026-10-31",
+      spentCents: 1000,
+      state: "ended",
+    });
   });
   test("estados", () => {
     const at = (cents: number, day: string) =>

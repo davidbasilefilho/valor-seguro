@@ -103,16 +103,16 @@ function GoogleButton() {
 }
 
 /** Termina a entrada com o Google e abre o painel, ou diz por que não deu. */
-export function GoogleReturnPage({ isNew, error }: { isNew: boolean; error: string | undefined }) {
+export function GoogleReturnPage({ error }: { error: string | undefined }) {
   const navigate = useNavigate();
   const [problem, setProblem] = useState(error === undefined ? null : googleProblem(error));
   useEffect(() => {
     if (error !== undefined) return;
-    finishGoogle(isNew).then(
+    finishGoogle().then(
       () => navigate({ to: "/painel", replace: true }),
       (reason: unknown) => setProblem(messageOf(reason))
     );
-  }, [error, isNew, navigate]);
+  }, [error, navigate]);
   return (
     <Frame title={problem ? "Não deu para entrar" : "Entrando…"}>
       <Problem text={problem} />

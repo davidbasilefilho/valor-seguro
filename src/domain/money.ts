@@ -19,12 +19,34 @@ export const formatDecimal = (cents: number) => DECIMAL.format(cents / 100);
  * dois dígitos no fim vale como vírgula, porque é o que o teclado numérico de muitos celulares oferece.
  */
 export function parseMoney(text: string): number | null {
+  const cents = readCents(text);
+  return cents !== null && cents > 0 && cents <= LIMITS.cents ? cents : null;
+}
+
+function readCents(text: string): number | null {
   const clean = text.replace(/r\$|\s/gi, "");
   if (!/^\d[\d.]*(,\d{1,2})?$/.test(clean)) return null;
   const dotted = /^(\d+)\.(\d{1,2})$/.exec(clean);
   const [whole = "", fraction = ""] = dotted ? [dotted[1], dotted[2]] : clean.replaceAll(".", "").split(",");
-  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return cents > 0 && cents <= LIMITS.cents ? cents : null;
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+/** Um número que se lê, mas não serve de valor. */
+export type AmountProblem = "zero" | "high";
+export function amountProblem(text: string): AmountProblem | null {
+  const cents = readCents(text);
+  return cents === 0 ? "zero" : cents !== null && cents > LIMITS.cents ? "high" : null;
+}
+export const AMOUNT_PROBLEMS: Record<AmountProblem, { short: string; long: string }> = {
+  zero: { short: "Não pode ser zero", long: "O valor precisa ser maior que zero." },
+  high: { short: "Alto demais", long: `Esse valor é alto demais. O maior é ${formatMoneyRound(LIMITS.cents)}.` },
+};
+
+/** O que dizer de um campo de valor ao enviar; vazio quando está certo. */
+export function moneyError(text: string, example: string): string | undefined {
+  if (parseMoney(text)) return undefined;
+  const problem = amountProblem(text);
+  return problem ? AMOUNT_PROBLEMS[problem].long : `Escreva um valor, como ${example}.`;
 }
 
 /**

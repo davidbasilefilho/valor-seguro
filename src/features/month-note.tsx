@@ -1,9 +1,10 @@
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Activity } from "react";
 
 import { buttonClass } from "../components/ui/button";
-import { addMonths, formatMonth, formatMonthName } from "../domain/dates";
+import { addMonths, formatMonth, formatMonthInline, formatMonthName } from "../domain/dates";
 import { formatMoney } from "../domain/money";
 import type { Totals } from "../domain/summary";
 import { MoneyFigure } from "../ui/money-figure";
@@ -22,17 +23,20 @@ export function MonthNote({
 }) {
   const { incomeCents, expenseCents } = totals;
   const left = incomeCents - expenseCents;
-  const arrow = buttonClass({ variant: "faixa", size: "icon", className: "border-transparent" });
+  const arrow = buttonClass({ variant: "faixaLeve", size: "icon" });
   // Sem nenhuma entrada, "faltou" seria um alarme falso: a pessoa só não anotou o que recebeu.
+  const empty = incomeCents + expenseCents === 0;
   const onlySpending = incomeCents === 0;
   return (
-    <section aria-label={formatMonth(month)} className="grid gap-8 md:grid-cols-[1.1fr_1fr] md:gap-12">
+    <section
+      aria-label={formatMonth(month)}
+      className={cn("grid gap-8", !empty && "md:grid-cols-[1.1fr_1fr] md:gap-12")}>
       <div className="grid content-between gap-6">
         <div className="-ml-2.5 flex items-center gap-0.5">
           <Link
             to="/painel"
             search={{ mes: addMonths(month, -1) }}
-            aria-label={`Ver ${formatMonth(addMonths(month, -1))}`}
+            aria-label={`Ver ${formatMonthInline(addMonths(month, -1))}`}
             className={arrow}>
             <IconChevronLeft aria-hidden className="size-5" />
           </Link>
@@ -46,29 +50,45 @@ export function MonthNote({
             <IconChevronRight aria-hidden className="size-5" />
           </Link>
         </div>
-        <div>
-          <p className="text-faixa-texto/80">
-            {onlySpending ? "Você gastou" : left < 0 ? "Faltou" : month === currentMonth ? "Sobra até agora" : "Sobrou"}
+        <Activity mode={empty ? "visible" : "hidden"}>
+          <p className="max-w-[24ch] text-3xl titulo md:text-4xl">
+            Nada lançado em {formatMonthName(month)}
+            {month === currentMonth ? " ainda" : ""}
           </p>
-          <MoneyFigure
-            cents={onlySpending ? expenseCents : Math.abs(left)}
-            className="mt-1 block text-[clamp(2.6rem,9vw,5rem)] leading-none"
-          />
-        </div>
-        <dl className="flex flex-wrap gap-x-10 gap-y-2">
+        </Activity>
+        <Activity mode={empty ? "hidden" : "visible"}>
           <div>
-            <dt className="text-sm text-faixa-texto/80">Entrou</dt>
-            <dd className="text-lg font-semibold valores">{formatMoney(incomeCents)}</dd>
+            <p className="text-faixa-texto/80">
+              {onlySpending
+                ? "Você gastou"
+                : left < 0
+                  ? "Faltou"
+                  : month === currentMonth
+                    ? "Sobra até agora"
+                    : "Sobrou"}
+            </p>
+            <MoneyFigure
+              cents={onlySpending ? expenseCents : Math.abs(left)}
+              className="mt-1 block text-[clamp(2.6rem,9vw,5rem)] leading-none"
+            />
           </div>
-          <Activity mode={onlySpending ? "hidden" : "visible"}>
+          <dl className="flex flex-wrap gap-x-10 gap-y-2">
             <div>
-              <dt className="text-sm text-faixa-texto/80">Saiu</dt>
-              <dd className="text-lg font-semibold valores">{formatMoney(expenseCents)}</dd>
+              <dt className="text-sm text-faixa-texto/80">Entrou</dt>
+              <dd className="text-lg font-semibold valores">{formatMoney(incomeCents)}</dd>
             </div>
-          </Activity>
-        </dl>
+            <Activity mode={onlySpending ? "hidden" : "visible"}>
+              <div>
+                <dt className="text-sm text-faixa-texto/80">Saiu</dt>
+                <dd className="text-lg font-semibold valores">{formatMoney(expenseCents)}</dd>
+              </div>
+            </Activity>
+          </dl>
+        </Activity>
       </div>
-      <Days days={days} month={month} />
+      <Activity mode={empty ? "hidden" : "visible"}>
+        <Days days={days} month={month} />
+      </Activity>
     </section>
   );
 }

@@ -2,12 +2,17 @@ import { cn } from "cn";
 
 import { Item } from "../components/ui/item";
 import { formatDay } from "../domain/dates";
-import { formatMoney } from "../domain/money";
+import { AMOUNT_PROBLEMS, formatMoney } from "../domain/money";
 import type { QuickEntry } from "../domain/quick-entry";
+import { commonTag } from "../domain/tag-words";
 import type { Tag } from "../domain/types";
 import { TagDot, TagName } from "./tag-mark";
 
 export type EntryPart = "title" | "amount" | "date" | "tags";
+
+/** Por que a frase ainda não tem valor, em poucas palavras. */
+export const amountMissing = ({ amountProblem }: Pick<QuickEntry, "amountProblem">) =>
+  amountProblem ? AMOUNT_PROBLEMS[amountProblem].short : "Falta o valor";
 
 /** O que a frase virou, cada parte com o seu nome. Com `onEdit`, tocar numa parte abre o formulário nela. */
 export function EntryParts({
@@ -28,7 +33,7 @@ export function EntryParts({
     {
       part: "amount",
       label: entry.kind === "income" ? "Você recebeu" : "Você gastou",
-      value: entry.amountCents === null ? none("Falta o valor") : formatMoney(entry.amountCents),
+      value: entry.amountCents === null ? none(amountMissing(entry)) : formatMoney(entry.amountCents),
     },
     { part: "date", label: "Dia", value: formatDay(entry.date) },
     {
@@ -44,7 +49,7 @@ export function EntryParts({
             ))}
             {entry.newTags.map((name) => (
               <span key={name} className="inline-flex items-center gap-1.5">
-                <TagDot color="lobo" />
+                <TagDot color={commonTag(name)?.color ?? "lobo"} />
                 {name}
               </span>
             ))}

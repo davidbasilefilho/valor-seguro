@@ -13,6 +13,7 @@ import { spendByTag, totalsOf } from "../domain/summary";
 import type { Tag, Transaction } from "../domain/types";
 import { Bar } from "../ui/bar";
 import { Brand } from "../ui/brand";
+import { amountMissing } from "../ui/entry-parts";
 import { MoneyFigure } from "../ui/money-figure";
 import { Phrase } from "../ui/phrase";
 import { Texture } from "../ui/texture";
@@ -75,7 +76,7 @@ export function Landing() {
           <Brand />
           <Link
             to={session ? "/painel" : "/entrar"}
-            className={buttonClass({ variant: "faixa", className: "-mr-4 border-transparent text-base" })}>
+            className={buttonClass({ variant: "faixaLeve", className: "-mr-4 text-base" })}>
             {session ? "Painel" : "Entrar"}
           </Link>
         </div>
@@ -110,7 +111,7 @@ export function Landing() {
                 onText={setText}
                 example={example}
                 className="border-transparent focus-within:border-faixa-foco">
-                <Button type="submit" size="lg" className="w-full sm:w-auto md:h-14 md:px-7 md:text-lg">
+                <Button type="submit" size="lg" className="w-full sm:w-auto md:px-7 md:text-lg">
                   {session ? "Abrir o painel" : "Começar a usar"}
                 </Button>
               </EntryField>
@@ -175,7 +176,8 @@ function SampleMonth({ entries, day }: { entries: readonly QuickEntry[]; day: st
     tagIds: [...entry.tagIds, ...entry.newTags],
     createdAt: 1,
   }));
-  const missing = entries.some((entry) => entry.amountCents === null);
+  const incomplete = entries.find((entry) => entry.amountCents === null);
+  const missing = incomplete && amountMissing(incomplete);
   const month = [...written, ...sampleMonth(day)];
   const { incomeCents, expenseCents } = totalsOf(month);
   const spend = spendByTag(month, tags).filter(({ cents }) => cents > 0);
@@ -192,7 +194,7 @@ function SampleMonth({ entries, day }: { entries: readonly QuickEntry[]; day: st
               item={item}
               tags={tags}
               day={day}
-              missing={written.includes(item) && missing}
+              missing={written.includes(item) ? missing : undefined}
               className={cn("px-3", written.includes(item) && "rounded-md border-transparent bg-primary/12")}
             />
           ))}

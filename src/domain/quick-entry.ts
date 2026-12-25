@@ -1,6 +1,6 @@
 import { addDays, fromDay, makeDay } from "./dates";
-import { formatDecimal, parseMoney } from "./money";
-import { guessTag } from "./tag-words";
+import { amountProblem, formatDecimal, parseMoney, type AmountProblem } from "./money";
+import { commonTag, guessTag, missingTag } from "./tag-words";
 import { normalize } from "./text";
 import type { Kind, Tag, Transaction } from "./types";
 
@@ -10,11 +10,13 @@ export type Part = { type: "amount" | "date" | "tag"; start: number; end: number
 export type QuickEntry = {
   title: string;
   amountCents: number | null;
+  /** Por que o número escrito não serve de valor; nulo quando serve ou quando não há número. */
+  amountProblem: AmountProblem | null;
   kind: Kind;
   date: string;
   /** Rótulos que já existem, escritos com `#` ou aprendidos do último lançamento igual. */
   tagIds: string[];
-  /** Nomes escritos com `#` que ainda não existem. */
+  /** Nomes escritos com `#`, ou pedidos pelo título, que ainda não existem. */
   newTags: string[];
   /** Os rótulos vieram do histórico ou do título, e não de um `#`. */
   learned: boolean;
@@ -140,6 +142,16 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
   const amount = findAmount(text);
   if (amount) take("amount", amount.match.index, amount.match[0]);
 
+  const refused = amount
+    ? undefined
+    : [...text.matchAll(AMOUNT)]
+        .map((match) => ({ match, problem: amountProblem(match[3]!) }))
+        .find((item) => item.problem);
+  if (refused) {
+    const { index, 0: found } = refused.match;
+    text = text.slice(0, index) + " ".repeat(found.length) + text.slice(index + found.length);
+  }
+
   const raw = text
     .replace(/(?<=\s)[,;.!]+(?=\s)/g, "")
     .replace(/\s+/g, " ")
@@ -154,7 +166,12 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
   // O último lançamento igual manda, mesmo sem rótulo: a pessoa pode ter tirado.
   const guess = previous ? undefined : guessTag(title, tags);
   const found = previous ? previous.tagIds.filter((id) => known.has(id)) : guess ? [guess.id] : [];
-  const learned = !written && found.length > 0;
+  const wanted = previous || written || guess ? null : missingTag(title, tags);
+  // Quem apagou o rótulo, ou tirou de um lançamento parecido, não o quer de volta.
+  const born =
+    wanted !== null &&
+    !history.some((item) => !item.tagIds.some((id) => known.has(id)) && commonTag(item.title)?.name === wanted);
+  const learned = !written && (found.length > 0 || born);
 
   const sign = amount?.match[1];
   const kind: Kind =
@@ -166,10 +183,11 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
   return {
     title,
     amountCents: amount?.cents ?? null,
+    amountProblem: refused?.problem ?? null,
     kind,
     date,
     tagIds: learned ? found : tagIds,
-    newTags,
+    newTags: born ? [wanted] : newTags,
     learned,
     parts: parts.toSorted((a, b) => a.start - b.start),
   };

@@ -1,3 +1,4 @@
+import { COMMON_TAGS } from "./common-tags";
 import { normalize } from "./text";
 import type { Kind, Tag } from "./types";
 
@@ -19,9 +20,24 @@ export function rankTags(tags: readonly Tag[], title: string, kind: Kind, income
   return tags.toSorted((a, b) => rank(a) - rank(b));
 }
 
-/** O rótulo de um título nunca escrito antes, se a pessoa ainda tiver o rótulo com que começou. */
+/** O rótulo comum de um título, exista ou não entre os da pessoa: "Uber" é Transporte. */
+export function commonTag(title: string): Omit<Tag, "id"> | undefined {
+  const whole = normalize(title);
+  const words = whole.split(/[^a-z0-9]+/);
+  const name = Object.keys(WORDS).find(
+    (key) => key === whole || WORDS[key]!.split(" ").some((word) => words.includes(word))
+  );
+  return COMMON_TAGS.find((tag) => normalize(tag.name) === name);
+}
+
+/** O rótulo que a pessoa já tem para um título nunca escrito antes. */
 export function guessTag(title: string, tags: readonly Tag[]): Tag | undefined {
-  const words = normalize(title).split(/[^a-z0-9]+/);
-  const name = Object.keys(WORDS).find((key) => WORDS[key]!.split(" ").some((word) => words.includes(word)));
-  return name ? tags.find((tag) => normalize(tag.name) === name) : undefined;
+  const name = commonTag(title)?.name;
+  return name ? tags.find((tag) => normalize(tag.name) === normalize(name)) : undefined;
+}
+
+/** O nome de um rótulo comum que o título pede e a pessoa ainda não tem. */
+export function missingTag(title: string, tags: readonly Tag[]): string | null {
+  const name = commonTag(title)?.name;
+  return name && !guessTag(title, tags) ? name : null;
 }

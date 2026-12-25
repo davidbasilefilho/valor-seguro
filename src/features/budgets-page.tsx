@@ -10,8 +10,9 @@ import { useBudgets, useSpace, useTags, useToday, useTransactions } from "../dat
 import { budgetStatus } from "../domain/budgets";
 import { addDays, formatDayShort, monthOf, monthRange } from "../domain/dates";
 import { isDay } from "../domain/limits";
-import { formatDecimal, parseMoney } from "../domain/money";
+import { formatDecimal, moneyError, parseMoney } from "../domain/money";
 import { incomeOnlyTags } from "../domain/summary";
+import { missingTag } from "../domain/tag-words";
 import type { Budget } from "../domain/types";
 import { EmptyState } from "../ui/empty-state";
 import { DateField, FormField, MoneyField } from "../ui/form-field";
@@ -118,14 +119,16 @@ const PERIODS = [
 
 function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => void }) {
   const space = useSpace();
+  const tags = useTags();
   const today = useToday();
   const month = monthRange(monthOf(today));
-  const incomeOnly = incomeOnlyTags(useTransactions(), useTags());
+  const incomeOnly = incomeOnlyTags(useTransactions(), tags);
   const form = useForm({
     defaultValues: {
       name: budget?.name ?? "",
       limit: budget ? formatDecimal(budget.limitCents) : "",
       tagIds: budget?.tagIds ?? [],
+      newTags: [] as string[],
       period: budget?.range ? "range" : "monthly",
       start: budget?.range?.start ?? month.start,
       end: budget?.range?.end ?? month.end,
@@ -135,6 +138,7 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
         name: value.name.trim(),
         limitCents: parseMoney(value.limit)!,
         tagIds: [...value.tagIds],
+        newTags: value.newTags,
         range: value.period === "range" ? { start: value.start, end: value.end } : null,
       });
       onDone();
@@ -153,22 +157,23 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
         validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : "Dê um nome, como Mercado.") }}>
         {(field) => <FormField field={field} label="Nome" maxLength={80} autoComplete="off" />}
       </form.Field>
-      <form.Field
-        name="limit"
-        validators={{ onSubmit: ({ value }) => (parseMoney(value) ? undefined : "Escreva um valor, como 800.") }}>
+      <form.Field name="limit" validators={{ onSubmit: ({ value }) => moneyError(value, "800") }}>
         {(field) => <MoneyField field={field} label="Limite" />}
       </form.Field>
-      <form.Field name="tagIds">
-        {(field) => (
+      <form.Subscribe selector={({ values }) => [values.tagIds, values.newTags, values.name] as const}>
+        {([tagIds, newTags, name]) => (
           <TagPicker
             legend="O que conta"
             hint="Sem escolher nenhum, conta todos os gastos."
             except={incomeOnly}
-            tagIds={field.state.value}
-            onChange={field.handleChange}
+            tagIds={tagIds}
+            newTags={newTags}
+            suggestion={missingTag(name, tags)}
+            onChange={(ids) => form.setFieldValue("tagIds", ids)}
+            onNewTags={(names) => form.setFieldValue("newTags", names)}
           />
         )}
-      </form.Field>
+      </form.Subscribe>
       <form.Field name="period">
         {(field) => (
           <ToggleGroup label="Período" value={field.state.value} options={PERIODS} onChange={field.handleChange} />

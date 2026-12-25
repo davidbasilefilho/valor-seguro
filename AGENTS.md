@@ -35,9 +35,10 @@ App de finanças pessoais em pt-BR: a pessoa escreve o gasto numa frase e o app 
 - Uma tela vazia diz para que serve, oferece o primeiro passo e mostra um exemplo de como vai ficar (`EmptyState`, com os dados de `src/features/sample.tsx`).
 - `/` abre sempre a página inicial, mesmo para quem já tem conta; a logo leva até ela, e o app instalado abre em `/painel`.
 - Todo controle vem de `src/components/ui`, e os cantos são três: `rounded-sm` dentro de um controle, `rounded-md` nos controles, `rounded-lg` nas superfícies. `tests/react-prefs.test.ts` cobra os dois.
-- Há três jeitos de lançar, e os três ficam à vista: a frase, o formulário ("Preencher campos" e o "+" do celular) e repetir um lançamento de sempre.
+- Há três jeitos de lançar, e os três ficam à vista: a frase, o formulário (sempre com o nome "Novo lançamento", no alto da tela ou no "+" do celular) e repetir um lançamento de sempre.
+- Ninguém começa com rótulos. Os comuns (`src/domain/common-tags.ts`) servem de exemplo e nascem quando um título pede ("uber" cria Transporte), menos se a pessoa apagou o rótulo ou deixou um lançamento parecido sem ele.
 - `EntryField` é um `<textarea>` transparente sobre a mesma frase formatada (`Phrase`), com as mesmas medidas de letra. O destaque não pode mudar a largura do texto, senão o cursor sai do lugar. O valor vira `R$` por `execCommand("insertText")`, o único jeito de a troca entrar no desfazer do navegador.
-- A barra da frase fica em Painel e Lançamentos; nas outras telas, "Novo lançamento" abre o formulário.
+- A barra da frase fica em Painel e Lançamentos.
 - Datas aparecem por `formatDayNear` ou `formatDay`, e são digitadas em `DateField`: o campo nativo segue o idioma do navegador.
 - Não dê a um componente o nome de um global (`Symbol`, por exemplo): o código do React Compiler usa o global e quebra só no build.
 - Mostrar e esconder usa `<Activity>`. Troca de rota anima pelo `defaultViewTransition` do Router; `<ViewTransition>` fica de fora: o React desliga os eventos da página enquanto o prepara, e o que se digita nesse instante some. Item novo de lista entra com `starting:` no CSS. Atalhos usam o TanStack Hotkeys.

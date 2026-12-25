@@ -49,8 +49,8 @@ function SyncStatus() {
     <Link
       to="/conta"
       className={buttonClass({
-        variant: "faixa",
-        className: "-mr-3 border-transparent px-3 text-faixa-texto/85 hover:text-faixa-texto",
+        variant: "faixaLeve",
+        className: "-mr-3 px-3 text-faixa-texto/85 hover:text-faixa-texto",
       })}>
       <output className="inline-flex items-center gap-1.5">
         <Icon aria-hidden className="size-4.5" />
@@ -125,15 +125,15 @@ export function AppLayout() {
                   <Link
                     to={to}
                     className={buttonClass({
-                      variant: "faixa",
+                      variant: "faixaLeve",
                       className:
-                        "relative border-transparent px-3 text-faixa-texto/80 hover:text-faixa-texto aria-[current=page]:font-semibold aria-[current=page]:text-faixa-texto",
+                        "group/aba relative px-3 text-faixa-texto/80 hover:text-faixa-texto aria-[current=page]:font-semibold aria-[current=page]:text-faixa-texto",
                     })}>
                     {({ isActive }) => (
                       <>
                         {label}
                         <Activity mode={isActive ? "visible" : "hidden"}>
-                          <span className="absolute inset-x-3 bottom-0.5 h-[3px] rounded-full bg-faixa-texto [view-transition-name:aba-topo]" />
+                          <span className="absolute inset-x-3 bottom-0.5 h-[3px] rounded-full bg-faixa-texto [view-transition-name:aba-topo] group-focus-visible/aba:invisible" />
                         </Activity>
                       </>
                     )}
@@ -143,12 +143,10 @@ export function AppLayout() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Activity mode={phrase ? "hidden" : "visible"}>
-              <Button size="sm" variant="faixa" className="hidden md:inline-flex" onClick={() => newTransaction()}>
-                <IconPlus aria-hidden />
-                Novo lançamento
-              </Button>
-            </Activity>
+            <Button size="sm" variant="faixa" className="hidden md:inline-flex" onClick={() => newTransaction()}>
+              <IconPlus aria-hidden />
+              Novo lançamento
+            </Button>
             <SyncStatus />
           </div>
         </div>
@@ -171,11 +169,11 @@ function TabBar() {
     <li key={to} className="flex-1">
       <Link
         to={to}
-        className="relative flex h-16 flex-col items-center justify-center gap-1 rounded-md text-[0.7rem] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+        className="group/aba relative flex h-16 flex-col items-center justify-center gap-1 rounded-md text-[0.7rem] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-primary">
         {({ isActive }) => (
           <>
             <Activity mode={isActive ? "visible" : "hidden"}>
-              <span className="absolute inset-x-5 top-0 h-[3px] rounded-full bg-primary [view-transition-name:aba-base]" />
+              <span className="absolute inset-x-5 top-0 h-[3px] rounded-full bg-primary [view-transition-name:aba-base] group-focus-visible/aba:invisible" />
             </Activity>
             <Icon aria-hidden className="size-6" stroke={1.7} />
             {label}
