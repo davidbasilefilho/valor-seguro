@@ -31,6 +31,7 @@ export function TagPicker({
   suggestion: string | null;
 }) {
   const tags = useTags();
+  const created = new Set(newTags.map(normalize));
   const [name, setName] = useState("");
   const offered = suggestion && !newTags.includes(suggestion) ? suggestion : null;
   const add = () => {
@@ -47,7 +48,10 @@ export function TagPicker({
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {tags
-          .filter(({ id }) => !except?.has(id) || tagIds.includes(id))
+          // Ao salvar, o rótulo novo já existe enquanto a caixa fecha; ele não aparece duas vezes.
+          .filter(
+            ({ id, name: tagName }) => (!except?.has(id) || tagIds.includes(id)) && !created.has(normalize(tagName))
+          )
           .map((tag) => (
             <Toggle
               key={tag.id}

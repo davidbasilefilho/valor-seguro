@@ -7,6 +7,7 @@ import { useSpace, useToday, useTransactions } from "../data/hooks";
 import { addDays } from "../domain/dates";
 import { formatMoney } from "../domain/money";
 import { frequentEntries } from "../domain/quick-entry";
+import type { Transaction } from "../domain/types";
 
 export const useRepeats = () => {
   const history = useTransactions();
@@ -15,7 +16,7 @@ export const useRepeats = () => {
 };
 
 /** Os lançamentos de sempre: um toque lança de novo, com a data de hoje. */
-export function Repeats({ onDone }: { onDone?: () => void }) {
+export function Repeats({ items, onDone }: { items: readonly Transaction[]; onDone?: () => void }) {
   const space = useSpace();
   const today = useToday();
   return (
@@ -24,7 +25,7 @@ export function Repeats({ onDone }: { onDone?: () => void }) {
         <IconRepeat aria-hidden className="size-4" />
         De novo hoje
       </span>
-      {useRepeats().map(({ id, title, notes, kind, amountCents, tagIds }) => (
+      {items.map(({ id, title, notes, kind, amountCents, tagIds }) => (
         <Button
           key={id}
           variant="outline"

@@ -28,7 +28,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-[oklch(0.2_0.03_220/0.45)] duration-200 data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0",
+        "fixed inset-0 isolate z-50 bg-[oklch(0.2_0.03_220/0.45)] transition-opacity duration-300 ease-(--suave) data-ending-style:opacity-0 data-starting-style:opacity-0",
         className
       )}
       {...props}
@@ -50,7 +50,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-(--teclado) z-50 grid max-h-[calc(92dvh-var(--teclado))] w-full gap-5 overflow-y-auto overscroll-contain rounded-t-lg bg-popover p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-popover-foreground shadow-xl transition-[transform,opacity] duration-300 ease-(--mola) outline-none data-ending-style:translate-y-full data-starting-style:translate-y-full sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6 sm:data-ending-style:-translate-y-[calc(50%-0.75rem)] sm:data-ending-style:opacity-0 sm:data-starting-style:-translate-y-[calc(50%-0.75rem)] sm:data-starting-style:opacity-0",
+          "fixed inset-x-0 bottom-(--teclado) z-50 grid max-h-[calc(92dvh-var(--teclado))] w-full gap-5 overflow-y-auto overscroll-contain rounded-t-lg bg-popover p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-popover-foreground shadow-xl transition-[translate,opacity] duration-300 ease-(--suave) outline-none data-ending-style:translate-y-full data-starting-style:translate-y-full sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6 sm:data-ending-style:-translate-y-[calc(50%-0.75rem)] sm:data-ending-style:opacity-0 sm:data-starting-style:-translate-y-[calc(50%-0.75rem)] sm:data-starting-style:opacity-0",
           className
         )}
         {...props}>

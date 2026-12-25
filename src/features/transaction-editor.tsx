@@ -87,7 +87,8 @@ function DayField({ children, day, onDay }: { children: React.ReactNode; day: st
 function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft }) {
   const space = useSpace();
   const tags = useTags();
-  const repeats = useRepeats().length > 0;
+  // Os de quando o formulário abriu: o que acabou de ser lançado não muda a altura da caixa que está fechando.
+  const [repeats] = useState(useRepeats());
   const today = useToday();
   const form = useForm({
     defaultValues: { ...draft, amount: draft.amountCents ? formatDecimal(draft.amountCents) : "" },
@@ -113,8 +114,8 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
         event.preventDefault();
         void form.handleSubmit();
       }}>
-      <Activity mode={!id && repeats ? "visible" : "hidden"}>
-        <Repeats onDone={closeEditor} />
+      <Activity mode={!id && repeats.length > 0 ? "visible" : "hidden"}>
+        <Repeats items={repeats} onDone={closeEditor} />
       </Activity>
       <form.Field name="kind">
         {(field) => (

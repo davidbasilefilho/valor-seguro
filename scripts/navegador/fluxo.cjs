@@ -85,8 +85,27 @@ const add = async (p, t) => {
   await a.getByLabel("Valor", { exact: true }).pressSequentially("1200");
   await a.getByRole("button", { name: "Entrada" }).click();
   await a.getByLabel("O que foi").fill("Freela");
+  // Quadro a quadro, o fundo só clareia e a caixa não muda de altura: uma captura parada não mostra se ela pisca.
+  await a.waitForTimeout(400);
+  await a.evaluate(() => {
+    window.quadros = [];
+    const sample = () => {
+      const [back, box] = ["overlay", "content"].map((slot) => document.querySelector(`[data-slot=dialog-${slot}]`));
+      if (!back) return;
+      window.quadros.push([Number(getComputedStyle(back).opacity), box.offsetHeight]);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
   await a.getByRole("dialog").getByRole("button", { name: "Lançar", exact: true }).click();
   await row(a, "Freela.*1.200,00").waitFor();
+  await a.locator("[data-slot=dialog-overlay]").waitFor({ state: "detached" });
+  const frames = await a.evaluate(() => window.quadros);
+  ok(
+    frames.some(([opacity]) => opacity > 0.05 && opacity < 0.95) &&
+      frames.every(([opacity, height], i) => i === 0 || (opacity <= frames[i - 1][0] && height === frames[0][1])),
+    "o diálogo fecha sem piscar nem pular"
+  );
   ok(true, "lança uma entrada pelo formulário");
   await add(a, "teatro 40");
   await row(a, "Teatro.*Lazer").waitFor();

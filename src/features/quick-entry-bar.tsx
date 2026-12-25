@@ -50,9 +50,9 @@ export function QuickEntryBar() {
   const shown = several ? { ...entry, parts: split.flatMap(({ parts }) => parts) } : entry;
   const completions = tagCompletions(text, rankTags(tags, entry.title, entry.kind, incomeOnly));
   const unfinished = unfinishedTag(text, tags);
-  const repeats = useRepeats().length > 0;
+  const repeats = useRepeats();
   const writing = text.trim() !== "";
-  const open = writing || missing || (focused && repeats);
+  const open = writing || missing || (focused && repeats.length > 0);
 
   const problem = entry.amountProblem
     ? AMOUNT_PROBLEMS[entry.amountProblem].long
@@ -188,8 +188,8 @@ export function QuickEntryBar() {
                 </div>
               </div>
             </Activity>
-            <Activity mode={!writing && repeats ? "visible" : "hidden"}>
-              <Repeats />
+            <Activity mode={!writing && repeats.length > 0 ? "visible" : "hidden"}>
+              <Repeats items={repeats} />
             </Activity>
           </div>
         </div>
