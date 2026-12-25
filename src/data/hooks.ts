@@ -18,8 +18,11 @@ export const useTransactions = () => useLiveQuery(viewsOf(useSpace()).transactio
 export const useBudgets = () => useLiveQuery(viewsOf(useSpace()).budgets).data;
 
 const todayStore = createStore(today());
-if (typeof document !== "undefined")
-  // O app fica aberto de um dia para o outro: confere a data quando a pessoa volta.
-  document.addEventListener("visibilitychange", () => todayStore.setState(() => today()));
+if (typeof document !== "undefined") {
+  // O app fica aberto de um dia para o outro: confere a data quando a pessoa volta e a cada minuto.
+  const refresh = () => todayStore.setState(() => today());
+  document.addEventListener("visibilitychange", refresh);
+  setInterval(refresh, 60_000);
+}
 
 export const useToday = () => useSelector(todayStore, (state) => state);

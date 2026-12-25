@@ -1,13 +1,12 @@
 import "fake-indexeddb/auto";
 import "./window";
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 
 import { createLiveQueryCollection } from "@tanstack/db";
-import { NonRetriableError } from "@tanstack/offline-transactions";
 
 import type { Cloud } from "../src/data/cloud";
-import { eraseSpace, openDisk, type Change } from "../src/data/disk";
-import { Space } from "../src/data/space";
+import { eraseSpace, openDisk, peekDisk, type Change } from "../src/data/disk";
+import { Rejected, Space } from "../src/data/space";
 import type { Transaction } from "../src/domain/types";
 
 const row = (id: string, title = "Mercado"): Transaction => ({
@@ -23,6 +22,13 @@ const row = (id: string, title = "Mercado"): Transaction => ({
 const change = (value: Transaction): Change => ({ table: "transactions", id: value.id, value });
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function until(ready: () => boolean) {
+  for (let i = 0; !ready(); i++) {
+    if (i > 400) throw new Error("não aconteceu a tempo");
+    await tick();
+  }
+}
+
 /** Servidor de mentira com a mesma regra do real: revisão que cresce e entrega a partir do cursor. */
 function fakeServer() {
   const log: { change: Change; rev: number }[] = [];
@@ -34,6 +40,7 @@ function fakeServer() {
     online: true,
     delivers: true,
     refuses: false,
+    error: "sem rede",
     /** Enquanto não resolver, nenhuma escrita chega ao servidor. */
     gate: Promise.resolve(),
     deliver: () => {
@@ -59,8 +66,8 @@ function fakeServer() {
       push: async (changes, key) => {
         await server.gate;
         await tick(1);
-        if (!server.online) throw new Error("sem rede");
-        if (server.refuses) throw new NonRetriableError("recusado");
+        if (!server.online) throw new Error(server.error);
+        if (server.refuses) throw new Rejected("recusado");
         if (!keys.has(key)) for (const item of changes) log.push({ change: item, rev: log.length + 1 });
         keys.add(key);
         if (server.delivers) queueMicrotask(server.deliver);
@@ -79,6 +86,8 @@ async function open(id: string, kind: "guest" | "user", server?: ReturnType<type
   if (server) space.connect(() => Promise.resolve(server.cloud));
   return space;
 }
+const write = (space: Space, id: string, title?: string) =>
+  space.mutate(({ transactions }) => void transactions.insert(row(id, title)));
 const newId = () => `conta-${++count}`;
 const titles = (space: Space) => space.collections.transactions.toArray.map((item) => item.title);
 afterEach(async () => {
@@ -159,16 +168,16 @@ test("o que foi escrito sem rede sobrevive a recarregar e sobe uma vez só", asy
   const first = await open(id, "user", server);
   void first.mutate(({ transactions }) => transactions.insert(row("aaaaaaaa"))).catch(() => undefined);
   await tick(30);
-  expect(await first.unsent()).toBe(1);
+  expect(first.pending.state).toBe(1);
   await first.close();
 
   server.online = true;
   const again = await open(id, "user", server);
-  for (let i = 0; i < 60 && server.log.length === 0; i++) await tick(50);
-  await tick(20);
+  expect(titles(again)).toEqual(["Mercado"]);
+  await until(() => again.pending.state === 0);
   expect(titles(again)).toEqual(["Mercado"]);
   expect(server.log).toHaveLength(1);
-  expect(await again.unsent()).toBe(0);
+  expect(again.pending.state).toBe(0);
 });
 
 test("a consulta viva já nasce com as linhas do disco", async () => {
@@ -185,11 +194,164 @@ test("a consulta viva já nasce com as linhas do disco", async () => {
   await live.cleanup();
 });
 
-test("sair apaga o banco e a fila", async () => {
+test("duas abas: o que uma escreve sem rede aparece na outra e sobe mesmo se a primeira fechar", async () => {
   const id = newId();
-  const space = await open(id, "guest");
-  await space.mutate(({ transactions }) => transactions.insert(row("aaaaaaaa")));
+  const server = fakeServer();
+  server.online = false;
+  const first = await open(id, "user", server);
+  const second = await open(id, "user", server);
+  void write(first, "aaaaaaaa", "Primeira").catch(() => undefined);
+  void write(second, "bbbbbbbb", "Segunda").catch(() => undefined);
+  await until(() => titles(first).length === 2 && titles(second).length === 2);
+  expect(second.pending.state).toBe(2);
+  expect((await peekDisk(id))?.queue).toHaveLength(2);
+
+  await first.close();
+  server.online = true;
+  dispatchEvent(new Event("online"));
+  await until(() => second.pending.state === 0);
+  expect(server.log).toHaveLength(2);
+  expect(titles(second).toSorted()).toEqual(["Primeira", "Segunda"]);
+  expect((await peekDisk(id))?.queue).toEqual([]);
+});
+
+test("sem conta, duas abas se acompanham", async () => {
+  const id = newId();
+  const first = await open(id, "guest");
+  const second = await open(id, "guest");
+  await write(first, "aaaaaaaa");
+  await until(() => titles(second).length === 1);
+});
+
+test("um erro que cita 400, 401 ou 422 não descarta a escrita", async () => {
+  const server = fakeServer();
+  server.online = false;
+  server.error = "[Request ID: 40122400] Server Error";
+  const space = await open(newId(), "user", server);
+  const saving = write(space, "aaaaaaaa");
+  await tick(30);
+  expect(titles(space)).toEqual(["Mercado"]);
+  server.online = true;
+  dispatchEvent(new Event("online"));
+  await saving;
+  expect(server.log).toHaveLength(1);
+});
+
+test("uma recusa depois de recarregar também avisa", async () => {
+  const id = newId();
+  const server = fakeServer();
+  server.online = false;
+  const first = await open(id, "user", server);
+  void write(first, "aaaaaaaa").catch(() => undefined);
+  await until(() => first.pending.state === 1);
+  await tick(20);
+  await first.close();
+
+  const again = await open(id, "user");
+  const said: string[] = [];
+  again.onRejected = (message) => void said.push(message);
+  server.online = true;
+  server.refuses = true;
+  again.connect(() => Promise.resolve(server.cloud));
+  await until(() => said.length > 0);
+  expect(said).toEqual(["recusado"]);
+  expect(titles(again)).toEqual([]);
+});
+
+test("fechar com um envio preso solta a trava para quem abrir depois", async () => {
+  const id = newId();
+  const stuck = fakeServer();
+  stuck.gate = new Promise(() => {});
+  const first = await open(id, "user", stuck);
+  void write(first, "aaaaaaaa").catch(() => undefined);
+  await tick(20);
+  await first.close();
+  const server = fakeServer();
+  const again = await open(id, "user", server);
+  await until(() => again.pending.state === 0);
+  expect(server.log).toHaveLength(1);
+});
+
+test("se o pedaço do Convex não baixa, tenta de novo quando a rede volta", async () => {
+  const server = fakeServer();
+  const space = await open(newId(), "user");
+  let tries = 0;
+  space.connect(() => (++tries === 1 ? Promise.reject(new Error("sem rede")) : Promise.resolve(server.cloud)));
+  await until(() => space.status.state === "offline");
+  const saving = write(space, "aaaaaaaa");
+  dispatchEvent(new Event("online"));
+  await saving;
+  expect(tries).toBe(2);
+});
+
+test("uma gravação que falha não deixa buraco: as linhas vão junto na próxima", async () => {
+  const id = newId();
+  const space = await open(id, "user");
+  const full = spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+    throw new DOMException("cheio", "QuotaExceededError");
+  });
+  space.receive([change(row("aaaaaaaa", "Perdida?"))], 1);
+  await tick(20);
+  full.mockRestore();
+  expect((await peekDisk(id))?.cursor).toBe(0);
+  space.receive([change(row("bbbbbbbb"))], 2);
+  await space.close();
+  const saved = await peekDisk(id);
+  expect(saved?.cursor).toBe(2);
+  expect(saved?.transactions).toHaveLength(2);
+});
+
+test("uma aba atrasada não grava por cima do que outra já recebeu", async () => {
+  const id = newId();
+  const ahead = await open(id, "user");
+  const behind = await open(id, "user");
+  ahead.receive([change(row("aaaaaaaa", "Velho")), change(row("aaaaaaaa", "Novo"))], 2);
+  await tick(20);
+  behind.receive([change(row("aaaaaaaa", "Velho"))], 1);
+  await tick(20);
+  expect(await peekDisk(id)).toMatchObject({ cursor: 2, transactions: [{ title: "Novo" }] });
+});
+
+test("sem IndexedDB, a conta continua gravando no servidor", async () => {
+  const real = globalThis.indexedDB;
+  const server = fakeServer();
+  Object.defineProperty(globalThis, "indexedDB", { value: undefined, configurable: true });
+  try {
+    const space = await open(newId(), "user", server);
+    await write(space, "aaaaaaaa");
+    expect(titles(space)).toEqual(["Mercado"]);
+    expect(server.log).toHaveLength(1);
+  } finally {
+    Object.defineProperty(globalThis, "indexedDB", { value: real, configurable: true });
+  }
+});
+
+test("importar guarda tudo na fila de uma vez e sobe em lotes, mesmo se o app fechar no meio", async () => {
+  const id = newId();
+  const server = fakeServer();
+  server.online = false;
+  const first = await open(id, "user", server);
+  await first.import(Array.from({ length: 450 }, (_, index) => change(row(`linha-${1000 + index}`))));
+  expect(titles(first)).toHaveLength(450);
+  expect((await peekDisk(id))?.queue).toHaveLength(3);
+  await first.close();
+  server.online = true;
+  const again = await open(id, "user", server);
+  expect(titles(again)).toHaveLength(450);
+  await until(() => again.pending.state === 0);
+  expect(server.log).toHaveLength(450);
+});
+
+test("sair apaga o banco com a fila dentro, mesmo com outra aba aberta", async () => {
+  const id = newId();
+  const server = fakeServer();
+  server.online = false;
+  const space = await open(id, "user", server);
+  await open(id, "user", server);
+  void write(space, "aaaaaaaa").catch(() => undefined);
+  await until(() => space.pending.state === 1);
+  await tick(20);
   await space.close();
   await eraseSpace(id);
-  expect((await (await openDisk(id)).load()).transactions).toEqual([]);
+  expect(await peekDisk(id)).toMatchObject({ transactions: [], queue: [], cursor: 0 });
 });

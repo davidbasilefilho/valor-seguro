@@ -12,7 +12,6 @@
         "@tabler/icons-react": "^3.0.0",
         "@tanstack/charts": "^1.0.0",
         "@tanstack/db": "^1.0.0-rc.1.10",
-        "@tanstack/offline-transactions": "^1.0.0",
         "@tanstack/react-db": "^1.0.0-rc.1.10",
         "@tanstack/react-form": "^1.0.0",
         "@tanstack/react-hotkeys": "^1.0.0",
@@ -516,8 +515,6 @@
     "@tanstack/history": ["@tanstack/history@1.162.6", "", {}, "sha512-2OhfbIrTd4op25wMunjAIqdBpTzcI5aBMy95x+5XdRJdtqKcP2/M/A0ODKmcfCz7GriNsOX24UYt2zK3qJY+0A=="],
 
     "@tanstack/hotkeys": ["@tanstack/hotkeys@1.1.0", "", {}, "sha512-p3/D+XIgHS3x3JVD6zD14z13INQsBoPAzIMkB8byrp1uLKxg5PIy2dLthC2foq6ZXTWHv3gRI6TTfVewJQA9Gw=="],
-
-    "@tanstack/offline-transactions": ["@tanstack/offline-transactions@1.2.1", "", { "peerDependencies": { "@react-native-community/netinfo": ">=11.0.0", "@tanstack/db": "^1.0.0-rc.0", "react-native": ">=0.70.0" }, "optionalPeers": ["@react-native-community/netinfo", "react-native"] }, "sha512-/tOkmOis4xu56ARlCSvSzCkng1YjCrixv9EFRPZZ8qeBz8mr5PAcUuMZWJB1jwD2/ypgjuTiCNFHQz5M/wBWbA=="],
 
     "@tanstack/pacer-lite": ["@tanstack/pacer-lite@0.3.0", "", {}, "sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw=="],
 

@@ -60,3 +60,7 @@ export function formatDay(day: string, now = today()) {
   if (day === addDays(now, 1)) return "Amanhã";
   return capitalize(day.slice(0, 4) === now.slice(0, 4) ? dayLong(day) : dayLongYear(day));
 }
+
+/** Um mês `AAAA-MM` que existe; o endereço da página pode trazer qualquer coisa. */
+export const parseMonth = (value: unknown) =>
+  typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined;

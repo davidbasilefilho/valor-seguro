@@ -6,7 +6,7 @@ import { Activity, useState, useTransition } from "react";
 
 import { Button, buttonClass } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
-import { deleteAccount, eraseGuest, signOut } from "../data/account";
+import { countUnsent, deleteAccount, eraseGuest, signOut } from "../data/account";
 import { AuthError } from "../data/auth";
 import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { sessionStore } from "../data/session";
@@ -116,7 +116,7 @@ function SignOutRow() {
       }
     });
   const ask = async () => {
-    const count = await space.unsent();
+    const count = Math.max(space.pending.state, await countUnsent(space.id));
     if (count === 0) return go();
     setUnsent(count);
     setAsking(true);

@@ -4,7 +4,7 @@ import { budgetStatus } from "../src/domain/budgets";
 import { addMonths, formatDay, makeDay, monthRange } from "../src/domain/dates";
 import { toCsv } from "../src/domain/export";
 import { parseMoney } from "../src/domain/money";
-import { parseQuickEntry } from "../src/domain/quick-entry";
+import { parseQuickEntry, tagCompletions } from "../src/domain/quick-entry";
 import { cumulativeSpend, monthlyTotals, spendByTag } from "../src/domain/summary";
 import type { Budget, Tag, Transaction } from "../src/domain/types";
 
@@ -69,6 +69,30 @@ describe("lançamento rápido", () => {
     expect(parse("3 pizzas 90")).toMatchObject({ title: "3 pizzas", amountCents: 9000 });
     expect(parse("cinema 24,50 sala 7")).toMatchObject({ title: "Cinema sala 7", amountCents: 2450 });
     expect(parse("R$ 40 linha 12")).toMatchObject({ title: "Linha 12", amountCents: 4000 });
+  });
+  test.each([
+    ["celular parcela 3/12 200", { title: "Celular parcela 3/12", amountCents: 20000, date: today }],
+    ["segunda parcela do carro 500", { title: "Segunda parcela do carro", amountCents: 50000, date: today }],
+    ["quinta avenida 30", { title: "Quinta avenida", date: today }],
+    ["feira segunda-feira 30", { title: "Feira", date: "2026-12-21" }],
+    ["feira segunda R$ 30", { title: "Feira", amountCents: 3000, date: "2026-12-21" }],
+    ["2,5 kg de carne 80", { title: "2,5 kg de carne", amountCents: 8000 }],
+    ["carne 80 2,50 kg", { title: "Carne 2,50 kg", amountCents: 8000 }],
+    ["arroz 5 kg", { title: "Arroz 5 kg", amountCents: null }],
+    ["mercado 84,90, ontem", { title: "Mercado", amountCents: 8490, date: "2026-12-23" }],
+    ["mercado, 84,90 ontem.", { title: "Mercado", amountCents: 8490, date: "2026-12-23" }],
+  ])("%s", (text, expected) => expect(parse(text)).toMatchObject(expected));
+  test("rótulo com símbolos no nome", () => {
+    const list: Tag[] = [
+      { id: "t-jardim", name: "Casa & jardim", color: "onca" },
+      { id: "t-luz", name: "Água/Luz", color: "beija" },
+    ];
+    const read = (text: string) => parseQuickEntry(text, { today, tags: list, history: [] });
+    const [completion] = tagCompletions("vaso 30 #casa_&", list);
+    expect(completion!.text).toBe("vaso 30 #Casa_&_jardim ");
+    expect(read(completion!.text)).toMatchObject({ title: "Vaso", tagIds: ["t-jardim"], newTags: [] });
+    expect(read("conta 90 #agua/luz, ontem")).toMatchObject({ title: "Conta", tagIds: ["t-luz"], newTags: [] });
+    expect(read("conta 90 #gás, ontem")).toMatchObject({ title: "Conta", newTags: ["gás"], date: "2026-12-23" });
   });
   test("sinal e palavras de entrada", () => {
     expect(parse("+200 pix da Bia")).toMatchObject({ kind: "income", amountCents: 20000, title: "Pix da Bia" });

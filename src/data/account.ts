@@ -1,14 +1,53 @@
 import { STARTER_TAGS } from "../domain/starter-tags";
 import { toasts } from "../ui/toasts";
 import { changesToAdopt } from "./adopt";
-import { auth, type User } from "./auth";
+import { auth, AuthError, type User } from "./auth";
 import { closeSpace, openSpace } from "./current";
-import { eraseSpace, openDisk } from "./disk";
+import { eraseSpace, peekDisk } from "./disk";
 import { sessionStore, setSession } from "./session";
 import type { Space } from "./space";
 
-/** Marca os dados de quem usava sem conta até eles terminarem de subir para a conta. */
+/** Os dados de quem usava sem conta e a conta em que a pessoa entrou, até eles passarem de um para a outra. */
 const GUEST_KEY = "vs:visitante";
+type Adoption = { guestId: string; accountId: string };
+
+function pendingAdoption(accountId: string): string | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(GUEST_KEY) ?? "null") as Adoption | null;
+    return value?.accountId === accountId ? value.guestId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Quantas mudanças desta conta só existem neste aparelho. */
+export async function countUnsent(accountId: string) {
+  const guestId = pendingAdoption(accountId);
+  const guest = guestId ? await peekDisk(guestId) : null;
+  const queue = (await peekDisk(accountId))?.queue ?? [];
+  return queue.length + (guest ? guest.transactions.length + guest.budgets.length : 0);
+}
+
+/** Apaga deste aparelho o que é da conta, inclusive o que ainda ia passar para ela. */
+async function eraseAccount(accountId: string) {
+  const guestId = pendingAdoption(accountId);
+  if (guestId) {
+    localStorage.removeItem(GUEST_KEY);
+    await eraseSpace(guestId);
+  }
+  await eraseSpace(accountId);
+}
+
+/** Entrar em outra conta apaga a anterior do aparelho; antes, o que é dela precisa ter subido. */
+async function checkPrevious(email: string) {
+  const previous = sessionStore.state;
+  if (previous?.kind !== "user" || previous.email.toLowerCase() === email.toLowerCase()) return;
+  const unsent = await countUnsent(previous.id);
+  if (unsent > 0)
+    throw new AuthError(
+      `${previous.email} tem ${unsent === 1 ? "uma mudança que não subiu" : `${unsent} mudanças que não subiram`}. Entre nela para enviar, ou saia dela na tela Conta.`
+    );
+}
 
 const addStarterTags = (space: Space) =>
   space.mutate(({ tags }) => {
@@ -25,23 +64,30 @@ export async function startAsGuest() {
 async function enter({ id, name, email }: User, isNew: boolean) {
   const previous = sessionStore.state;
   await closeSpace();
-  if (previous?.kind === "guest") localStorage.setItem(GUEST_KEY, previous.id);
+  if (previous?.kind === "guest")
+    localStorage.setItem(GUEST_KEY, JSON.stringify({ guestId: previous.id, accountId: id } satisfies Adoption));
   // O aparelho guarda os dados de uma conta por vez.
-  else if (previous && previous.id !== id) await eraseSpace(previous.id);
+  else if (previous && previous.id !== id) await eraseAccount(previous.id);
   setSession({ kind: "user", id, name, email });
   const space = await openSpace();
   if (space && isNew && previous?.kind !== "guest") void addStarterTags(space).catch(() => undefined);
 }
 
-export const signIn = async (email: string, password: string) => enter(await auth.signIn(email, password), false);
-export const signUp = async (name: string, email: string, password: string) =>
-  enter(await auth.signUp(name, email, password), true);
+export async function signIn(email: string, password: string) {
+  await checkPrevious(email);
+  await enter(await auth.signIn(email, password), false);
+}
+
+export async function signUp(name: string, email: string, password: string) {
+  await checkPrevious(email);
+  await enter(await auth.signUp(name, email, password), true);
+}
 
 /** Fecha e apaga tudo o que é da conta neste aparelho. */
 async function forget() {
   const session = sessionStore.state;
   await closeSpace();
-  if (session) await eraseSpace(session.id);
+  if (session) await eraseAccount(session.id);
   setSession(null);
 }
 
@@ -68,21 +114,20 @@ const synced = (space: Space) =>
     });
   });
 
-/** Leva para a conta o que foi lançado sem conta. Só apaga a cópia do aparelho depois que o servidor confirmou. */
+/** Leva para a conta o que foi lançado sem conta. Só apaga a cópia antiga depois que tudo está guardado na nova. */
 export async function adoptGuestData(space: Space) {
-  if (space.kind !== "user" || !localStorage.getItem(GUEST_KEY)) return;
+  if (!pendingAdoption(space.id)) return;
+  // Os rótulos da conta precisam ter chegado, para um nome igual não virar dois.
   await synced(space);
   await navigator.locks.request(GUEST_KEY, async () => {
-    const guestId = localStorage.getItem(GUEST_KEY);
-    if (!guestId) return;
-    const disk = await openDisk(guestId);
-    const guest = await disk.load();
-    disk.close();
+    const guestId = pendingAdoption(space.id);
+    const guest = guestId && (await peekDisk(guestId));
+    if (!guest) return;
     try {
-      await space.import(changesToAdopt(guest, space.collections.tags.toArray), `import-${guestId}`);
+      await space.import(changesToAdopt(guest, space.collections.tags.toArray));
     } catch {
       toasts.add({
-        title: "O que você lançou sem conta ainda não subiu",
+        title: "O que você lançou sem conta ainda não foi para ela",
         description: "Continua guardado neste aparelho. Vamos tentar de novo na próxima vez que você abrir o app.",
       });
       return;
@@ -92,7 +137,7 @@ export async function adoptGuestData(space: Space) {
     const count = guest.transactions.length;
     if (count > 0)
       toasts.add({
-        title: count === 1 ? "Seu lançamento já está na conta" : `Seus ${count} lançamentos já estão na conta`,
+        title: count === 1 ? "Seu lançamento veio para a conta" : `Seus ${count} lançamentos vieram para a conta`,
       });
   });
 }

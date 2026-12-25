@@ -1,10 +1,12 @@
 import { createRouter } from "@tanstack/react-router";
 
+import { Failure } from "./features/failure";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
   return createRouter({
     routeTree,
+    defaultErrorComponent: Failure,
     defaultPreload: "intent",
     // As telas leem do aparelho: não há dado de rota para envelhecer.
     defaultPreloadStaleTime: Number.POSITIVE_INFINITY,

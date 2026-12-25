@@ -1,3 +1,5 @@
+import { LIMITS } from "./limits";
+
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const BRL_ROUND = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -6,8 +8,6 @@ const BRL_ROUND = new Intl.NumberFormat("pt-BR", {
 });
 const COMPACT = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 const DECIMAL = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-export const MAX_CENTS = 100_000_000_000;
 
 export const formatMoney = (cents: number) => BRL.format(cents / 100);
 export const formatMoneyRound = (cents: number) => BRL_ROUND.format(cents / 100);
@@ -24,5 +24,5 @@ export function parseMoney(text: string): number | null {
   const dotted = /^(\d+)\.(\d{1,2})$/.exec(clean);
   const [whole = "", fraction = ""] = dotted ? [dotted[1], dotted[2]] : clean.replaceAll(".", "").split(",");
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return cents > 0 && cents <= MAX_CENTS ? cents : null;
+  return cents > 0 && cents <= LIMITS.cents ? cents : null;
 }

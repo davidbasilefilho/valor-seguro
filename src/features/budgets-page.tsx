@@ -8,6 +8,7 @@ import { removeBudget, saveBudget } from "../data/actions";
 import { useBudgets, useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { budgetStatus } from "../domain/budgets";
 import { formatDayShort, monthOf, monthRange } from "../domain/dates";
+import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
 import type { Budget } from "../domain/types";
 import { Choice } from "../ui/choice";
@@ -156,14 +157,14 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
             <div className="grid grid-cols-2 gap-4">
               <form.Field
                 name="start"
-                validators={{ onSubmit: ({ value }) => (value ? undefined : "Escolha o começo.") }}>
+                validators={{ onSubmit: ({ value }) => (isDay(value) ? undefined : "Escolha o começo.") }}>
                 {(field) => <FormField field={field} label="Começa" type="date" />}
               </form.Field>
               <form.Field
                 name="end"
                 validators={{
                   onSubmit: ({ value, fieldApi }) =>
-                    value && value >= fieldApi.form.getFieldValue("start")
+                    isDay(value) && value >= fieldApi.form.getFieldValue("start")
                       ? undefined
                       : "Precisa ser depois do começo.",
                 }}>

@@ -28,7 +28,6 @@
     "@tabler/icons-react": "^3.0.0",
     "@tanstack/charts": "^1.0.0",
     "@tanstack/db": "^1.0.0-rc.1.10",
-    "@tanstack/offline-transactions": "^1.0.0",
     "@tanstack/react-db": "^1.0.0-rc.1.10",
     "@tanstack/react-form": "^1.0.0",
     "@tanstack/react-hotkeys": "^1.0.0",

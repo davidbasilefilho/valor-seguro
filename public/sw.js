@@ -30,15 +30,21 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const names = (await caches.keys())
-        .filter((name) => name.startsWith("valor-seguro-") && name !== CACHE)
-        .toSorted();
-      // Uma aba aberta na versão anterior ainda pode pedir um pedaço dela.
+      // Vêm na ordem em que foram criados. Uma aba aberta na versão anterior ainda pode pedir um pedaço dela.
+      const names = (await caches.keys()).filter((name) => name.startsWith("valor-seguro-") && name !== CACHE);
       await Promise.all(names.slice(0, -1).map((name) => caches.delete(name)));
       await self.clients.claim();
     })()
   );
 });
+
+/** O arquivo desta versão; um pedaço com hash que não é dela pode estar no cache da anterior. */
+async function asset(request, pathname) {
+  const cache = await caches.open(CACHE);
+  const known =
+    (await cache.match(pathname)) ?? (pathname.startsWith("/assets/") ? await caches.match(pathname) : null);
+  return known ?? fetch(request);
+}
 
 async function page(request) {
   const { pathname } = new URL(request.url);
@@ -56,6 +62,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") event.respondWith(page(request));
-  else if (FILES.includes(url.pathname))
-    event.respondWith(caches.match(url.pathname).then((found) => found ?? fetch(request)));
+  else if (FILES.includes(url.pathname) || url.pathname.startsWith("/assets/"))
+    event.respondWith(asset(request, url.pathname));
 });

@@ -29,7 +29,9 @@ const SEARCH_ID = "buscar";
 export function Ledger({ filters, onChange }: { filters: Filters; onChange: (next: Filters) => void }) {
   const transactions = useTransactions();
   const tags = useTags();
-  const [search, setSearch] = useState(filters.busca ?? "");
+  // Enquanto a pessoa digita vale o campo; fora dele, o endereço, que muda também pelo menu.
+  const [typed, setTyped] = useState<string | null>(null);
+  const search = typed ?? filters.busca ?? "";
   useHotkey("/", () => document.getElementById(SEARCH_ID)?.focus());
   const busca = useDeferredValue(search);
   const shown = filterTransactions(transactions, tags, { ...filters, busca });
@@ -56,8 +58,10 @@ export function Ledger({ filters, onChange }: { filters: Filters; onChange: (nex
             aria-label="Buscar lançamentos"
             placeholder="Buscar por título, anotação ou rótulo"
             value={search}
+            onFocus={() => setTyped(search)}
+            onBlur={() => setTyped(null)}
             onChange={(event) => {
-              setSearch(event.target.value);
+              setTyped(event.target.value);
               onChange({ busca: event.target.value || undefined });
             }}
             className="pl-10"
@@ -117,7 +121,7 @@ export function Ledger({ filters, onChange }: { filters: Filters; onChange: (nex
             className="px-4"
             onClick={() => {
               if (!filtered) return focusQuickEntry();
-              setSearch("");
+              setTyped(null);
               onChange({ busca: undefined, tipo: undefined, rotulo: undefined, mes: undefined });
             }}>
             {filtered ? "Limpar filtros" : "Lançar o primeiro"}

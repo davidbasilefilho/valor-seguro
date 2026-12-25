@@ -1,7 +1,8 @@
 import { createStore } from "@tanstack/react-store";
 
+import { notSaved } from "./not-saved";
 import { sessionStore } from "./session";
-import { Space } from "./space";
+import { Rejected, Space } from "./space";
 import { closeViews } from "./views";
 
 /** O espaço aberto nesta aba. */
@@ -24,6 +25,7 @@ export async function openSpace(): Promise<Space | null> {
   if (!session) return null;
   if (opening?.id === session.id) return opening.space;
   const space = Space.open(session.id, session.kind).then((opened) => {
+    opened.onRejected = (message) => notSaved(new Rejected(message));
     if (session.kind === "user") opened.connect(loadCloud);
     spaceStore.setState(() => opened);
     return opened;

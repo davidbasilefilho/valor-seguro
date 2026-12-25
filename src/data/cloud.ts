@@ -1,10 +1,10 @@
-import { NonRetriableError } from "@tanstack/offline-transactions";
 import { ConvexClient } from "convex/browser";
 import { ConvexError } from "convex/values";
 
 import { api } from "../../convex/_generated/api";
 import type { Change } from "./disk";
-import type { Space } from "./space";
+import { Rejected, type Space } from "./space";
+import { backoff, networkOr } from "./wait";
 
 export type Cloud = {
   /** Mantém o espaço em dia com o servidor; devolve como parar. */
@@ -25,17 +25,32 @@ const toOp = ({ table, id, value }: Change) => {
   return { table, id, value: fields };
 };
 
-/** Espera um tempo, ou menos se a rede voltar antes. */
-const networkOr = (wait: number) =>
-  new Promise<void>((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      removeEventListener("online", done);
-      resolve();
-    };
-    const timer = setTimeout(done, wait);
-    addEventListener("online", done);
-  });
+/** De quem é o token. O Convex confere a assinatura; aqui basta saber se é a mesma pessoa. */
+export function accountOf(token: string): string | undefined {
+  try {
+    const payload = token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/");
+    return (JSON.parse(atob(payload)) as { sub?: string }).sub;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Busca o token da sessão, insistindo enquanto a rede ou o servidor falharem. `null` quer dizer que a sessão acabou ou
+ * é de outra conta: o que está neste aparelho não pode subir para ela.
+ */
+export async function fetchToken(account: string, isStopped: () => boolean): Promise<string | null> {
+  for (let attempt = 0; !isStopped(); attempt++) {
+    const response = await fetch(TOKEN_URL, { credentials: "same-origin" }).catch(() => null);
+    if (response?.status === 401) return null;
+    if (response?.ok) {
+      const { token }: { token: string } = await response.json();
+      return accountOf(token) === account ? token : null;
+    }
+    await networkOr(backoff(attempt));
+  }
+  return null;
+}
 
 export function createCloud(url: string): Cloud {
   const client = new ConvexClient(url);
@@ -91,29 +106,28 @@ export function createCloud(url: string): Cloud {
         );
       };
 
-      client.setAuth(
-        async () => {
-          // O Convex pede o token uma vez só: sem rede ou com o servidor fora, quem insiste é este laço.
-          for (let wait = 1_000; !stopped; wait = Math.min(wait * 2, 30_000)) {
-            const response = await fetch(TOKEN_URL, { credentials: "same-origin" }).catch(() => null);
-            if (response?.status === 401) {
-              space.status.setState(() => "expired");
-              return null;
-            }
-            if (response?.ok) {
-              const { token }: { token: string } = await response.json();
-              return token;
-            }
-            await networkOr(wait);
+      const authenticate = () =>
+        client.setAuth(
+          async () => {
+            // O Convex pede o token uma vez só; quem insiste é `fetchToken`.
+            const token = await fetchToken(space.id, () => stopped);
+            if (token === null && !stopped) space.status.setState(() => "expired");
+            return token;
+          },
+          (authenticated) => {
+            if (!authenticated) return;
+            signIn();
+            watch();
           }
-          return null;
-        },
-        (authenticated) => {
-          if (!authenticated) return;
-          signIn();
-          watch();
-        }
-      );
+        );
+      authenticate();
+      // A pessoa pode ter entrado de novo em outra aba.
+      const retry = () => {
+        if (document.visibilityState !== "visible" || space.status.state !== "expired") return;
+        space.status.setState(() => "connecting");
+        authenticate();
+      };
+      document.addEventListener("visibilitychange", retry);
       const stopStates = client.client.subscribeToConnectionState(show);
       addEventListener("offline", show);
       return () => {
@@ -121,6 +135,7 @@ export function createCloud(url: string): Cloud {
         stopWatching();
         stopStates();
         removeEventListener("offline", show);
+        document.removeEventListener("visibilitychange", retry);
         void client.close();
       };
     },
@@ -131,7 +146,7 @@ export function createCloud(url: string): Cloud {
         return rev;
       } catch (error) {
         const data = errorData(error);
-        if (data?.code === "REJECTED") throw new NonRetriableError(data.message ?? "O servidor recusou a mudança.");
+        if (data?.code === "REJECTED") throw new Rejected(data.message ?? "O servidor recusou a mudança.");
         throw error;
       }
     },

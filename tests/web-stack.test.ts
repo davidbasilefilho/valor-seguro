@@ -22,7 +22,9 @@ test("Convex projects use TanStack DB", () => {
   // Sem `@tanstack/convex-db-collection`: ele baixa a consulta inteira a cada mudança e só persiste com um SQLite de
   // 1,1 MB. A sincronização por diferenças está em `src/data`; o motivo completo está no AGENTS.md.
   expect(has("@tanstack/convex-db-collection")).toBe(false);
-  expect(has("@tanstack/offline-transactions")).toBe(true);
+  // Sem `@tanstack/offline-transactions`: só uma aba guardava escritas sem rede, e um erro que não fosse de recusa podia
+  // descartar a mudança. A fila de `src/data/space.ts` grava de qualquer aba.
+  expect(has("@tanstack/offline-transactions")).toBe(false);
 });
 
 test("shared client state uses TanStack Store, not repeated state", () => {

@@ -1,19 +1,15 @@
 import { nextColor } from "../domain/colors";
+import { fitBudget, fitTag, fitTransaction } from "../domain/limits";
 import { formatMoney } from "../domain/money";
 import { normalize } from "../domain/text";
 import type { Budget, TableName, Tables, Tag, Transaction } from "../domain/types";
 import { toasts } from "../ui/toasts";
+import { notSaved } from "./not-saved";
 import type { Collections, Space } from "./space";
 
-/** As escritas aparecem na hora. Só uma recusa do servidor chega aqui, quando a tela já voltou ao que era. */
+/** As escritas aparecem na hora. Uma falha só chega aqui quando a tela já voltou ao que era. */
 function write(space: Space, apply: (collections: Collections) => void) {
-  space.mutate(apply).catch((error: unknown) => {
-    toasts.add({
-      title: "Uma mudança não foi salva",
-      description: error instanceof Error ? error.message : undefined,
-      priority: "high",
-    });
-  });
+  space.mutate(apply).catch(notSaved);
 }
 
 const undoable = (title: string, undo: () => void) => {
@@ -51,11 +47,11 @@ function ensureTags(space: Space, names: readonly string[]) {
   const ids = names.map((name) => {
     const found = [...existing, ...created].find((tag) => normalize(tag.name) === normalize(name));
     if (found) return found.id;
-    const tag: Tag = {
+    const tag: Tag = fitTag({
       id: crypto.randomUUID(),
       name: name.charAt(0).toUpperCase() + name.slice(1),
       color: nextColor([...existing, ...created].map((item) => item.color)),
-    };
+    });
     created.push(tag);
     return tag.id;
   });
@@ -69,7 +65,7 @@ export function addTransaction(space: Space, { newTags, ...draft }: TransactionD
   const id = crypto.randomUUID();
   write(space, ({ tags, transactions }) => {
     for (const tag of created) tags.insert(tag);
-    transactions.insert({ ...draft, id, tagIds: [...draft.tagIds, ...ids], createdAt: Date.now() });
+    transactions.insert(fitTransaction({ ...draft, id, tagIds: [...draft.tagIds, ...ids], createdAt: Date.now() }));
   });
   undoable(`${draft.title}, ${formatMoney(draft.amountCents)}`, () =>
     write(space, ({ transactions }) => void transactions.delete(id))
@@ -80,7 +76,10 @@ export function saveTransaction(space: Space, id: string, { newTags, ...draft }:
   const { ids, created } = ensureTags(space, newTags);
   write(space, ({ tags, transactions }) => {
     for (const tag of created) tags.insert(tag);
-    transactions.update(id, (row) => void Object.assign(row, draft, { tagIds: [...draft.tagIds, ...ids] }));
+    transactions.update(
+      id,
+      (row) => void Object.assign(row, fitTransaction({ ...draft, tagIds: [...draft.tagIds, ...ids] }))
+    );
   });
 }
 
@@ -89,8 +88,8 @@ export const removeTransaction = (space: Space, row: Transaction) =>
 
 export const saveBudget = (space: Space, id: string | null, draft: Omit<Budget, "id" | "createdAt">) =>
   write(space, ({ budgets }) => {
-    if (id) budgets.update(id, (row) => void Object.assign(row, draft));
-    else budgets.insert({ ...draft, id: crypto.randomUUID(), createdAt: Date.now() });
+    if (id) budgets.update(id, (row) => void Object.assign(row, fitBudget(draft)));
+    else budgets.insert({ ...fitBudget(draft), id: crypto.randomUUID(), createdAt: Date.now() });
   });
 
 export const removeBudget = (space: Space, row: Budget) =>
@@ -98,8 +97,8 @@ export const removeBudget = (space: Space, row: Budget) =>
 
 export const saveTag = (space: Space, id: string | null, draft: Omit<Tag, "id">) =>
   write(space, ({ tags }) => {
-    if (id) tags.update(id, (row) => void Object.assign(row, draft));
-    else tags.insert({ ...draft, id: crypto.randomUUID() });
+    if (id) tags.update(id, (row) => void Object.assign(row, fitTag(draft)));
+    else tags.insert({ ...fitTag(draft), id: crypto.randomUUID() });
   });
 
 export const removeTag = (space: Space, row: Tag) => remove(space, "tags", row, `O rótulo ${row.name} foi apagado`);

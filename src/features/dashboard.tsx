@@ -101,10 +101,12 @@ function Pace({ month, today }: { month: string; today: string }) {
   const previous = cumulativeSpend(transactions, previousMonth, today);
   const day = current.length;
   const spent = current.at(-1)?.cents ?? 0;
-  const before = previous[Math.min(day, previous.length) - 1]?.cents ?? 0;
+  const running = today <= monthRange(month).end;
+  // Um mês que acabou se compara com o anterior inteiro, mesmo que um tenha 28 dias e o outro 31.
+  const before = (running ? previous[Math.min(day, previous.length) - 1] : previous.at(-1))?.cents ?? 0;
   const difference = spent - before;
   const name = formatMonthName(previousMonth);
-  const until = today <= monthRange(month).end ? ` até o dia ${day}` : "";
+  const until = running ? ` até o dia ${day}` : "";
   return (
     <Section title="Ritmo do mês">
       <p className="mb-3 text-muted-foreground">

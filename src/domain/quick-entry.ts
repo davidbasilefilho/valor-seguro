@@ -26,7 +26,9 @@ type Context = {
 const WEEKDAYS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 const INCOME_WORDS = /^(salario|recebi|recebimento|reembolso|rendimento|freela|venda)\b/;
 // Bordas por espaço: `\b` não enxerga letras acentuadas.
-const word = (source: string) => new RegExp(`(?<=^|\\s)(?:${source})(?=\\s|$)`, "iu");
+const word = (source: string) => new RegExp(`(?<=^|\\s)(?:${source})[,;.!]?(?=\\s|$)`, "iu");
+/** Só valores daqui até o fim da frase. */
+const ONLY_AMOUNTS = "(?=(?:\\s+[+-]?(?:r\\$\\s?)?\\d[\\d.,]*(?:\\s?reais)?)*[\\s,;.!]*$)";
 
 /** Dia mais recente que cai naquele número: "dia 30" em 5 de março é 28 dias atrás só se o mês tiver dia 30. */
 function lastDayNumber(day: number, today: string): string | null {
@@ -41,12 +43,15 @@ function lastDayNumber(day: number, today: string): string | null {
 
 type DateRule = readonly [RegExp, (match: RegExpExecArray, today: string) => string | null];
 
+const WEEKDAY = "domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado";
+
 const DATE_RULES: readonly DateRule[] = [
   [word("anteontem"), (_, now) => addDays(now, -2)],
   [word("ontem"), (_, now) => addDays(now, -1)],
   [word("hoje"), (_, now) => now],
   [
-    word("(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?"),
+    // "parcela 3/12" é a terceira de doze, e não 3 de dezembro.
+    word("(?<!(?:parcela|parc\\.?|presta[cç][aã]o)\\s+)(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?"),
     ([, day, month, year], now) => {
       const current = Number(now.slice(0, 4));
       if (year) return makeDay(Number(year.length === 2 ? `20${year}` : year), Number(month), Number(day));
@@ -57,41 +62,53 @@ const DATE_RULES: readonly DateRule[] = [
   ],
   [word("(?:no )?dia (\\d{1,2})"), ([, day], now) => lastDayNumber(Number(day), now)],
   [
-    word("(?:n[ao] )?(domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)(?:-feira)?(?: passad[ao])?"),
-    ([, name], now) => {
+    // "segunda parcela" e "quarta avenida" não são dias: sem "na", "feira" ou "passada", o dia só vale no fim da frase.
+    word(
+      `n[ao] (${WEEKDAY})(?:-feira)?(?: passad[ao])?|(${WEEKDAY})(?:-feira(?: passad[ao])?| passad[ao])|(${WEEKDAY})${ONLY_AMOUNTS}`
+    ),
+    ([, ...names], now) => {
+      const name = names.find(Boolean);
       const back = (fromDay(now).getDay() - WEEKDAYS.indexOf(normalize(name!)) + 7) % 7 || 7;
       return addDays(now, -back);
     },
   ],
 ];
 
-const AMOUNT = /(?<=^|\s)([+-])?\s?(r\$\s?)?(\d[\d.]*(?:,\d{1,2})?)(?:\s?reais)?(?=\s|$)/giu;
+const AMOUNT =
+  /(?<=^|\s)([+-])?\s?(r\$\s?)?(\d[\d.]*(?:,\d{1,2})?)(?:\s?reais)?[,;!]?(?=\s|$)(?!\s(?:kg|g|l|ml|litros?|km|un|h|min)(?:\s|$))/giu;
 
-/** Entre vários números, vale o marcado com R$, depois o que tem centavos, depois o último. */
+/** Entre vários números, vale o marcado com R$, depois o que tem centavos, depois o último. "2,5 kg" é quantidade. */
 function findAmount(text: string) {
   const found = [...text.matchAll(AMOUNT)]
     .map((match) => ({ match, cents: parseMoney(match[3]!) }))
     .filter((item) => item.cents !== null);
   const score = ({ match }: (typeof found)[number]) =>
-    match[2] || match[1] ? 2 : /[.,]\d{1,2}$/.test(match[3]!) ? 1 : 0;
+    match[2] || match[1] ? 2 : /[.,]\d{2}$/.test(match[3]!) ? 1 : 0;
   return found.reduce<(typeof found)[number] | null>(
     (best, item) => (best === null || score(item) >= score(best) ? item : best),
     null
   );
 }
 
+/** O nome de um rótulo como se escreve depois do `#`, com `_` no lugar dos espaços. */
+const tagKey = (name: string) => normalize(name.replaceAll("_", " "));
+
 /** Lê um lançamento escrito numa frase: "mercado 84,90 ontem #casa". O que não é valor, data nem rótulo vira o título. */
 export function parseQuickEntry(input: string, { today, tags, history }: Context): QuickEntry {
   let text = ` ${input} `;
   const tagIds: string[] = [];
   const newTags: string[] = [];
-  text = text.replace(/(?<=\s)#([\p{L}\p{N}_-]+)/gu, (_, name: string) => {
-    const wanted = normalize(name.replaceAll("_", " "));
-    const tag = tags.find((item) => normalize(item.name) === wanted);
-    if (tag) {
-      if (!tagIds.includes(tag.id)) tagIds.push(tag.id);
-    } else if (!newTags.some((item) => normalize(item) === wanted)) newTags.push(name.replaceAll("_", " "));
-    return " ";
+  text = text.replace(/(?<=\s)#(\S+)/gu, (all, written: string) => {
+    // Um rótulo que existe pode ter símbolos no nome, como "Água/Luz"; um novo vai só até o primeiro símbolo.
+    const whole = tagKey(written.replace(/[,;.!]+$/, ""));
+    const tag = tags.find((item) => tagKey(item.name) === whole);
+    const name = tag ? written : /^[\p{L}\p{N}_-]+/u.exec(written)?.[0];
+    if (!name) return all;
+    const known = tag ?? tags.find((item) => tagKey(item.name) === tagKey(name));
+    if (known) {
+      if (!tagIds.includes(known.id)) tagIds.push(known.id);
+    } else if (!newTags.some((item) => tagKey(item) === tagKey(name))) newTags.push(name.replaceAll("_", " "));
+    return ` ${written.slice(name.length)} `;
   });
 
   let date = today;
@@ -110,7 +127,11 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
     text = `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
   }
 
-  const raw = text.replace(/\s+/g, " ").trim();
+  const raw = text
+    .replace(/(?<=\s)[,;.!]+(?=\s)/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/[\s,;]+$/, "")
+    .trim();
   const title = raw.charAt(0).toUpperCase() + raw.slice(1);
   const key = normalize(title);
   const previous = key ? history.find((item) => normalize(item.title) === key) : undefined;
@@ -152,15 +173,15 @@ export function frequentEntries(history: readonly Transaction[], since: string, 
     .map(({ latest }) => `${latest.title} ${formatDecimal(latest.amountCents)}`);
 }
 
-const TAG_AT_END = /#([\p{L}\p{N}_-]*)$/u;
+const TAG_AT_END = /(?<=^|\s)#(\S*)$/u;
 
 /** Rótulos que completam o `#` que está sendo escrito no fim da frase. */
 export function tagCompletions(input: string, tags: readonly Tag[], limit = 5): { tag: Tag; text: string }[] {
   const match = TAG_AT_END.exec(input);
   if (!match) return [];
-  const start = normalize(match[1]!.replaceAll("_", " "));
+  const start = tagKey(match[1]!);
   return tags
-    .filter((tag) => normalize(tag.name).startsWith(start))
+    .filter((tag) => tagKey(tag.name).startsWith(start))
     .slice(0, limit)
     .map((tag) => ({ tag, text: `${input.slice(0, match.index)}#${tag.name.replaceAll(" ", "_")} ` }));
 }

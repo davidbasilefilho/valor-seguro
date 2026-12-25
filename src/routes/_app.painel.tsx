@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { parseMonth } from "../domain/dates";
 import { Dashboard } from "../features/dashboard";
 
 export const Route = createFileRoute("/_app/painel")({
-  validateSearch: ({ mes }: Record<string, unknown>): { mes?: string } =>
-    typeof mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? { mes } : {},
+  validateSearch: ({ mes }: Record<string, unknown>): { mes?: string } => ({ mes: parseMonth(mes) }),
   head: () => ({ meta: [{ title: "Painel · Valor Seguro" }] }),
   component: DashboardPage,
 });

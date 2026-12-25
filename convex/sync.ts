@@ -1,6 +1,7 @@
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { ConvexError, v, type Infer } from "convex/values";
 
+import { isDay, LIMITS } from "../src/domain/limits";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -44,18 +45,16 @@ async function requireUserId(ctx: QueryCtx | MutationCtx) {
 }
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
-const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const MAX_CENTS = 100_000_000_000;
 
 function check(condition: boolean, message: string) {
   if (!condition) throw reject(message);
 }
 
-const isCents = (value: number) => Number.isInteger(value) && value > 0 && value <= MAX_CENTS;
+const isCents = (value: number) => Number.isInteger(value) && value > 0 && value <= LIMITS.cents;
 const isText = (value: string, max: number) => value.trim().length > 0 && value.length <= max;
 
 function checkTagIds(tagIds: readonly string[]) {
-  check(tagIds.length <= 20 && tagIds.every((id) => ID.test(id)), "Rótulos inválidos.");
+  check(tagIds.length <= LIMITS.tagsPerItem && tagIds.every((id) => ID.test(id)), "Rótulos inválidos.");
 }
 
 /** Os limites que os tipos não dizem. O aparelho confere o mesmo antes, mas quem decide é o servidor. */
@@ -63,23 +62,23 @@ function validate(operation: Op) {
   check(ID.test(operation.id), "Identificador inválido.");
   if (operation.value === null) return;
   if (operation.table === "tags") {
-    check(isText(operation.value.name, 40), "Nome de rótulo inválido.");
+    check(isText(operation.value.name, LIMITS.tagName), "Nome de rótulo inválido.");
     check(/^[a-z]{2,20}$/.test(operation.value.color), "Cor inválida.");
   } else if (operation.table === "transactions") {
     const { value } = operation;
-    check(isText(value.title, 120), "Título inválido.");
-    check(value.notes.length <= 1000, "Anotação longa demais.");
+    check(isText(value.title, LIMITS.title), "Título inválido.");
+    check(value.notes.length <= LIMITS.notes, "Anotação longa demais.");
     check(isCents(value.amountCents), "Valor inválido.");
-    check(DAY.test(value.date), "Data inválida.");
+    check(isDay(value.date), "Data inválida.");
     checkTagIds(value.tagIds);
   } else {
     const { value } = operation;
-    check(isText(value.name, 80), "Nome de orçamento inválido.");
+    check(isText(value.name, LIMITS.budgetName), "Nome de orçamento inválido.");
     check(isCents(value.limitCents), "Limite inválido.");
     checkTagIds(value.tagIds);
     if (value.range)
       check(
-        DAY.test(value.range.start) && DAY.test(value.range.end) && value.range.start <= value.range.end,
+        isDay(value.range.start) && isDay(value.range.end) && value.range.start <= value.range.end,
         "Período inválido."
       );
   }
@@ -91,11 +90,20 @@ const headOf = (ctx: QueryCtx | MutationCtx, userId: string) =>
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .unique();
 
-const findRow = (ctx: MutationCtx, table: Table | "tombstones", userId: string, rowId: string) =>
+const findRow = (ctx: MutationCtx, table: Table, userId: string, rowId: string) =>
   ctx.db
     .query(table)
     .withIndex("by_user_row", (q) => q.eq("userId", userId).eq("rowId", rowId))
     .unique();
+
+/** Um id apagado em duas tabelas deixa uma marca em cada. */
+async function findTombstone(ctx: MutationCtx, table: Table, userId: string, rowId: string) {
+  const found = await ctx.db
+    .query("tombstones")
+    .withIndex("by_user_row", (q) => q.eq("userId", userId).eq("rowId", rowId))
+    .take(TABLES.length);
+  return found.find((row) => row.table === table);
+}
 
 /**
  * Tudo o que mudou depois de `since`, em ordem. Uma tabela que enche a página limita o avanço de todas ao último `rev`
@@ -146,6 +154,7 @@ export const push = mutation({
     check(ops.length <= MAX_OPS, "Lote grande demais.");
     check(key.length <= 100, "Chave inválida.");
     const head = await headOf(ctx, userId);
+    if (head?.closed) throw new ConvexError({ code: "UNAUTHENTICATED", message: "Esta conta foi excluída." });
     if (head?.recentKeys.includes(key)) return { rev: head.rev };
     await limiter.limit(ctx, "push", { key: userId, throws: true });
     for (const operation of ops) validate(operation);
@@ -169,7 +178,7 @@ export const push = mutation({
         continue;
       }
       rows += 1;
-      const buried = await findRow(ctx, "tombstones", userId, id);
+      const buried = await findTombstone(ctx, table, userId, id);
       if (buried) await ctx.db.delete(buried._id);
       await ctx.db.insert(table, row);
     }
@@ -182,10 +191,17 @@ export const push = mutation({
   },
 });
 
-/** Apaga tudo o que é de uma conta excluída, em lotes para caber no limite de uma transação. */
+/**
+ * Apaga tudo o que é de uma conta excluída, em lotes para caber no limite de uma transação. Fica só a marca de que o id
+ * não vale mais.
+ */
 export const purge = internalMutation({
   args: { userId: v.string() },
   handler: async (ctx, { userId }) => {
+    const closed = { rev: 0, rows: 0, recentKeys: [], closed: true as const };
+    const head = await headOf(ctx, userId);
+    if (head) await ctx.db.patch(head._id, closed);
+    else await ctx.db.insert("heads", { userId, ...closed });
     let deleted = 0;
     for (const table of [...TABLES, "tombstones"] as const) {
       const rows = await ctx.db
@@ -199,7 +215,5 @@ export const purge = internalMutation({
         return;
       }
     }
-    const head = await headOf(ctx, userId);
-    if (head) await ctx.db.delete(head._id);
   },
 });

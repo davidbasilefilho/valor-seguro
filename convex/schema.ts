@@ -52,5 +52,7 @@ export default defineSchema({
     rows: v.number(),
     /** Últimos envios aceitos: um reenvio da fila do aparelho não aplica duas vezes. */
     recentKeys: v.array(v.string()),
+    /** A conta foi excluída. Um aparelho com o token ainda válido não pode escrever de novo. */
+    closed: v.optional(v.literal(true)),
   }).index("by_user", ["userId"]),
 });

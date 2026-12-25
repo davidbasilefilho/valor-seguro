@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Textarea } from "../components/ui/textarea";
 import { addTransaction, removeTransaction, saveTransaction, type TransactionDraft } from "../data/actions";
 import { useSpace } from "../data/hooks";
+import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
 import { Choice } from "../ui/choice";
 import { FormField } from "../ui/form-field";
@@ -64,7 +65,7 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
           validators={{ onSubmit: ({ value }) => (parseMoney(value) ? undefined : "Escreva um valor, como 84,90.") }}>
           {(field) => <FormField field={field} label="Valor (R$)" inputMode="decimal" autoComplete="off" />}
         </form.Field>
-        <form.Field name="date" validators={{ onSubmit: ({ value }) => (value ? undefined : "Escolha o dia.") }}>
+        <form.Field name="date" validators={{ onSubmit: ({ value }) => (isDay(value) ? undefined : "Escolha o dia.") }}>
           {(field) => <FormField field={field} label="Dia" type="date" required />}
         </form.Field>
       </div>

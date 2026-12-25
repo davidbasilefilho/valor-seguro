@@ -6,6 +6,7 @@ import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { MAX_OPS, PAGE_SIZE, type Op } from "../convex/sync";
+import { LIMITS } from "../src/domain/limits";
 
 /** O `import.meta.glob` do Vite que o convex-test espera, feito com o Bun. */
 function modules(directory: string, prefix: string) {
@@ -116,6 +117,7 @@ test.each([
   ["valor quebrado", expense(1, { amountCents: 1.5 })],
   ["valor negativo", expense(1, { amountCents: -1 })],
   ["título vazio", expense(1, { title: "  " })],
+  ["título longo", expense(1, { title: "x".repeat(LIMITS.title + 1) })],
   ["data inventada", expense(1, { date: "ontem" })],
   ["rótulos demais", expense(1, { tagIds: Array.from({ length: 21 }, (_, index) => id(index)) })],
   ["identificador estranho", { ...expense(1), id: "../x" }],
@@ -133,4 +135,48 @@ test("excluir a conta apaga tudo o que é dela e só dela", async () => {
   await t.mutation(internal.sync.purge, { userId: "ana" });
   expect(await ana.query(api.sync.changes, { since: 0 })).toMatchObject({ cursor: 0, transactions: [], deleted: [] });
   expect((await bia.query(api.sync.changes, { since: 0 })).transactions).toHaveLength(1);
+});
+
+test("a exclusão continua em lotes, e um aparelho com o token ainda válido não recria nada", async () => {
+  const { t, ana } = await backend();
+  for (let start = 0; start < 600; start += MAX_OPS)
+    await ana.mutation(api.sync.push, {
+      key: `lote-${start}`,
+      ops: Array.from({ length: MAX_OPS }, (_, index) => expense(start + index)),
+    });
+  await t.mutation(internal.sync.purge, { userId: "ana" });
+  await expect(ana.mutation(api.sync.push, { key: "tarde", ops: [expense(900)] })).rejects.toThrow("UNAUTHENTICATED");
+  while ((await t.run((ctx) => ctx.db.query("transactions").take(1))).length > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await t.finishInProgressScheduledFunctions();
+  }
+  expect(await ana.query(api.sync.changes, { since: 0 })).toMatchObject({ transactions: [], deleted: [] });
+});
+
+test("o mesmo id apagado em duas tabelas volta nas duas", async () => {
+  const { ana } = await backend();
+  const tag: Op = { table: "tags", id: id(1), value: { name: "Casa", color: "onca" } };
+  const push = (key: string, ops: Op[]) => ana.mutation(api.sync.push, { key, ops });
+  await push("k1", [expense(1), tag]);
+  await push("k2", [
+    { table: "transactions", id: id(1), value: null },
+    { table: "tags", id: id(1), value: null },
+  ]);
+  await push("k3", [expense(1), tag]);
+  expect(await ana.query(api.sync.changes, { since: 0 })).toMatchObject({
+    deleted: [],
+    tags: [{ id: id(1) }],
+    transactions: [{ id: id(1) }],
+  });
+});
+
+test("um aparelho que envia demais espera a vez", async () => {
+  const { ana } = await backend();
+  const sent = Array.from({ length: 140 }, (_, index) =>
+    ana.mutation(api.sync.push, { key: `k${index}`, ops: [expense(1)] })
+  );
+  const results = await Promise.allSettled(sent);
+  const refused = results.filter((result) => result.status === "rejected");
+  expect(refused.length).toBeGreaterThan(0);
+  expect(String(refused[0]!.reason)).toContain("RateLimited");
 });

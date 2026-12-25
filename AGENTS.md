@@ -20,7 +20,10 @@ App de finanças pessoais em pt-BR: a pessoa escreve o gasto numa frase e o app 
 - A tela lê das coleções do TanStack DB, que nascem cheias do IndexedDB. Uma tela nova não espera a rede nem mostra carregamento para dados que já estão no aparelho.
 - Cada escrita no servidor ganha uma revisão crescente por pessoa. O aparelho pede só o que veio depois do seu cursor; exclusões deixam uma marca, e a escrita otimista sai quando a revisão dela chega.
 - `@tanstack/convex-db-collection` ficou de fora: baixa a consulta inteira a cada mudança e persiste com um SQLite de 1,1 MB. `tests/web-stack.test.ts` registra a escolha.
-- Escreva por `Space.mutate`, que passa pela fila durável. Uma mudança de formato em `src/domain/types.ts` pede três ajustes juntos: `convex/schema.ts`, o validador em `convex/sync.ts` e a versão em `src/data/disk.ts`.
+- `@tanstack/offline-transactions` também: só uma aba guardava escritas sem rede. A fila fica no IndexedDB da conta; qualquer aba grava nela, e envia a que tem a trava `fila:<conta>`. Só um `Rejected` tira um lote da fila sem ele subir.
+- O token precisa ser da mesma conta do espaço aberto (`fetchToken`), e entrar em outra conta é recusado enquanto a anterior tiver mudanças por enviar. Dados de quem usava sem conta levam o id da conta de destino.
+- Os limites dos campos estão em `src/domain/limits.ts`, e o Convex lê o mesmo arquivo.
+- Escreva por `Space.mutate`, que passa pela fila durável. Uma mudança de formato em `src/domain/types.ts` pede três ajustes juntos: `convex/schema.ts`, `validate` em `convex/sync.ts` e a versão em `src/data/disk.ts`.
 - Sair da conta apaga os bancos dela no aparelho. Uma conexão nova ao IndexedDB precisa fechar em `versionchange`, senão a exclusão fica presa.
 
 ## Interface

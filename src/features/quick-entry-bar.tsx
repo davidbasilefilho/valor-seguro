@@ -70,6 +70,7 @@ export function QuickEntryBar() {
     // Escuta o foco dos campos de dentro para abrir e fechar as sugestões.
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
+      aria-label="Lançar"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
