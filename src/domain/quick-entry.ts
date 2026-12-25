@@ -1,5 +1,6 @@
 import { addDays, fromDay, makeDay } from "./dates";
 import { formatDecimal, parseMoney } from "./money";
+import { guessTag } from "./tag-words";
 import { normalize } from "./text";
 import type { Kind, Tag, Transaction } from "./types";
 
@@ -15,7 +16,7 @@ export type QuickEntry = {
   tagIds: string[];
   /** Nomes escritos com `#` que ainda não existem. */
   newTags: string[];
-  /** Os rótulos vieram do histórico, e não do texto. */
+  /** Os rótulos vieram do histórico ou do título, e não de um `#`. */
   learned: boolean;
   /** Em ordem, o que foi reconhecido, para o campo destacar. */
   parts: Part[];
@@ -51,6 +52,8 @@ type DateRule = readonly [RegExp, (match: RegExpExecArray, today: string) => str
 const WEEKDAY = "domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado";
 
 const DATE_RULES: readonly DateRule[] = [
+  [word("depois de amanh[aã]"), (_, now) => addDays(now, 2)],
+  [word("amanh[aã]"), (_, now) => addDays(now, 1)],
   [word("anteontem"), (_, now) => addDays(now, -2)],
   [word("ontem"), (_, now) => addDays(now, -1)],
   [word("hoje"), (_, now) => now],
@@ -145,8 +148,13 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
   const title = raw.charAt(0).toUpperCase() + raw.slice(1);
   const key = normalize(title);
   const previous = key ? history.find((item) => normalize(item.title) === key) : undefined;
-  const learned = tagIds.length + newTags.length === 0 && Boolean(previous?.tagIds.length);
+  const written = tagIds.length + newTags.length > 0;
   const known = new Set(tags.map((tag) => tag.id));
+
+  // O último lançamento igual manda, mesmo sem rótulo: a pessoa pode ter tirado.
+  const guess = previous ? undefined : guessTag(title, tags);
+  const found = previous ? previous.tagIds.filter((id) => known.has(id)) : guess ? [guess.id] : [];
+  const learned = !written && found.length > 0;
 
   const sign = amount?.match[1];
   const kind: Kind =
@@ -160,7 +168,7 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
     amountCents: amount?.cents ?? null,
     kind,
     date,
-    tagIds: learned ? previous!.tagIds.filter((id) => known.has(id)) : tagIds,
+    tagIds: learned ? found : tagIds,
     newTags,
     learned,
     parts: parts.toSorted((a, b) => a.start - b.start),
@@ -168,16 +176,50 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
 }
 
 /**
+ * "café 7 e pão 5" são dois gastos. Só separa quando cada pedaço tem um nome e, depois dele, o próprio valor; o dia e o
+ * rótulo escritos no último valem para todos. Vazio quando a frase é um lançamento só.
+ */
+export function splitEntries(input: string, context: Context): QuickEntry[] {
+  const pieces: { start: number; entry: QuickEntry }[] = [];
+  let start = 0;
+  for (const text of input.split(/(\s+e\s+|\s+\+\s+|\s*;\s*|,\s+)/u)) {
+    if (pieces.length > 0 || start > 0 || text) {
+      if (!/^(\s+e\s+|\s+\+\s+|\s*;\s*|,\s+)$/u.test(text)) {
+        const entry = parseQuickEntry(text, context);
+        const amount = entry.parts.find(({ type }) => type === "amount");
+        if (!amount || !/\p{L}/u.test(text.slice(0, amount.start))) return [];
+        pieces.push({ start, entry });
+      }
+    }
+    start += text.length;
+  }
+  const last = pieces.at(-1);
+  if (pieces.length < 2 || !last) return [];
+  const has = (type: Part["type"], entry: QuickEntry) => entry.parts.some((part) => part.type === type);
+  const others = pieces.slice(0, -1).map((piece) => piece.entry);
+  const sameDate = has("date", last.entry) && !others.some((entry) => has("date", entry));
+  const sameTags = has("tag", last.entry) && !others.some((entry) => has("tag", entry));
+  return pieces.map(({ start: from, entry }) => ({
+    ...entry,
+    ...(sameDate && { date: last.entry.date }),
+    ...(sameTags && { tagIds: last.entry.tagIds, newTags: last.entry.newTags, learned: false }),
+    parts: entry.parts.map((part) => ({ ...part, start: part.start + from, end: part.end + from })),
+  }));
+}
+
+/**
  * Como o valor recém-escrito fica em dinheiro: `84,90` vira `R$ 84,90`. Um número redondo pode ser quantidade ("10 pães
  * 8,50"), então ele espera um dia ou um rótulo vir depois.
  */
-export function moneyInPlace(input: string, { parts, amountCents }: QuickEntry) {
-  const amount = parts.find(({ type }) => type === "amount");
-  if (!amount || !amountCents) return null;
-  const written = input.slice(amount.start, amount.end);
-  const settled = /[.,]\d{2}$/.test(written) || parts.some(({ start }) => start > amount.start);
-  if (!settled || !/^\d[\d.,]*$/.test(written)) return null;
-  return { ...amount, text: `R$ ${formatDecimal(amountCents)}` };
+export function moneyInPlace(input: string, { parts }: Pick<QuickEntry, "parts">) {
+  for (const { type, start, end } of parts) {
+    const written = input.slice(start, end);
+    if (type !== "amount" || !/^\d[\d.,]*$/.test(written)) continue;
+    const settled = /[.,]\d{2}$/.test(written) || parts.some((part) => part.start > start);
+    const cents = settled && parseMoney(written);
+    if (cents) return { start, end, text: `R$ ${formatDecimal(cents)}` };
+  }
+  return null;
 }
 
 /** Os lançamentos que mais se repetem, cada um como foi da última vez. */
@@ -198,6 +240,15 @@ export function frequentEntries(history: readonly Transaction[], since: string, 
 }
 
 const TAG_AT_END = /(?<=^|\s)#(\S*)$/u;
+
+/** O rótulo do fim da frase ainda é só o começo de outro: "#la" com "Lazer" existindo. Devolve o nome escrito. */
+export function unfinishedTag(input: string, tags: readonly Tag[]): string | null {
+  const name = TAG_AT_END.exec(input)?.[1];
+  if (name === undefined) return null;
+  const key = tagKey(name);
+  const names = tags.map((tag) => tagKey(tag.name));
+  return names.includes(key) || !names.some((item) => item.startsWith(key)) ? null : name;
+}
 
 /** Rótulos que completam o `#` que está sendo escrito no fim da frase. */
 export function tagCompletions(input: string, tags: readonly Tag[], limit = 5): { tag: Tag; text: string }[] {

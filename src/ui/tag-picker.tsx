@@ -12,6 +12,7 @@ import { TagDot } from "./tag-mark";
 export function TagPicker({
   legend,
   hint,
+  except,
   tagIds,
   onChange,
   newTags,
@@ -19,6 +20,8 @@ export function TagPicker({
 }: {
   legend: string;
   hint?: string;
+  /** Rótulos que não fazem sentido aqui. Um já escolhido continua à vista. */
+  except?: ReadonlySet<string>;
   tagIds: readonly string[];
   onChange: (ids: string[]) => void;
   newTags?: readonly string[];
@@ -40,17 +43,19 @@ export function TagPicker({
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
-        {tags.map((tag) => (
-          <Toggle
-            key={tag.id}
-            pressed={tagIds.includes(tag.id)}
-            onPressedChange={(pressed) =>
-              onChange(pressed ? [...tagIds, tag.id] : tagIds.filter((id) => id !== tag.id))
-            }>
-            <TagDot color={tag.color} />
-            {tag.name}
-          </Toggle>
-        ))}
+        {tags
+          .filter(({ id }) => !except?.has(id) || tagIds.includes(id))
+          .map((tag) => (
+            <Toggle
+              key={tag.id}
+              pressed={tagIds.includes(tag.id)}
+              onPressedChange={(pressed) =>
+                onChange(pressed ? [...tagIds, tag.id] : tagIds.filter((id) => id !== tag.id))
+              }>
+              <TagDot color={tag.color} />
+              {tag.name}
+            </Toggle>
+          ))}
         {newTags?.map((item) => (
           <Toggle key={item} pressed onPressedChange={() => onNewTags?.(newTags.filter((other) => other !== item))}>
             {item}

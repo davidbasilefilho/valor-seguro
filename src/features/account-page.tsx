@@ -24,7 +24,7 @@ const THEMES = [
 ] as const;
 
 const Row = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) => (
-  <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t py-6">
+  <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-lg border bg-card p-5 md:p-6">
     <div className="max-w-md">
       <h2 className="font-semibold">{title}</h2>
       <p className="mt-0.5 text-muted-foreground">{text}</p>
@@ -41,35 +41,42 @@ export function AccountPage() {
   const theme = useSelector(themeStore, (state) => state);
   const guest = session?.kind === "guest";
   return (
-    <div className="max-w-3xl">
+    <>
       <PageTitle title={session?.kind === "user" ? session.name : "Sem conta"}>
         {session?.kind === "user"
           ? session.email
           : "Tudo o que você lançou está só neste aparelho. Se ele se perder ou o navegador for limpo, os dados vão junto."}
       </PageTitle>
-      <Activity mode={guest ? "visible" : "hidden"}>
-        <Row
-          title="Guarde seus dados numa conta"
-          text="O que já está aqui vai junto, e você pode usar em outros aparelhos.">
-          <div className="flex gap-2">
-            <Link to="/entrar" className={buttonClass({ variant: "outline" })}>
-              Já tenho conta
-            </Link>
-            <Link to="/criar-conta" className={buttonClass({})}>
-              Criar conta
-            </Link>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Activity mode={guest ? "visible" : "hidden"}>
+          <Row
+            title="Guarde seus dados numa conta"
+            text="O que já está aqui vai junto, e você pode usar em outros aparelhos.">
+            <div className="flex gap-2">
+              <Link to="/entrar" className={buttonClass({ variant: "outline" })}>
+                Já tenho conta
+              </Link>
+              <Link to="/criar-conta" className={buttonClass({})}>
+                Criar conta
+              </Link>
+            </div>
+          </Row>
+        </Activity>
+        <Row title="Aparência" text="Claro, escuro ou igual ao aparelho.">
+          <ToggleGroup label="Aparência" value={theme} options={THEMES} onChange={setTheme} />
         </Row>
-      </Activity>
-      <Row title="Aparência" text="Claro, escuro ou igual ao aparelho.">
-        <ToggleGroup label="Aparência" value={theme} options={THEMES} onChange={setTheme} />
-      </Row>
-      <ExportRow />
-      {guest ? <EraseRow /> : <SignOutRow />}
-      <Activity mode={guest ? "hidden" : "visible"}>
-        <DeleteRow />
-      </Activity>
-    </div>
+        <ExportRow />
+        {guest ? <EraseRow /> : <SignOutRow />}
+        <Activity mode={guest ? "hidden" : "visible"}>
+          <DeleteRow />
+        </Activity>
+        <Row title="Página inicial" text="A apresentação do app, com o mês de exemplo.">
+          <Link to="/" className={buttonClass({ variant: "outline" })}>
+            Ver a página inicial
+          </Link>
+        </Row>
+      </div>
+    </>
   );
 }
 

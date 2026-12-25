@@ -15,9 +15,12 @@ function message({ state, leftCents, perDayCents, end }: BudgetStatus) {
   return `Dá ${formatMoneyRound(perDayCents)} por dia até ${formatDayShort(end)}`;
 }
 
-/** Quanto do limite já foi, com uma marca de onde o período está hoje. */
+/** Quanto do limite já foi, com uma marca que se lê: hoje, ou o limite que ficou para trás. */
 export function BudgetMeter({ budget, status }: { budget: Budget; status: BudgetStatus }) {
   const { used, elapsed, spentCents, state } = status;
+  const over = state === "over";
+  // Passado o limite, a barra é o gasto inteiro e a marca mostra onde o limite ficou.
+  const mark = (over ? budget.limitCents / spentCents : elapsed) * 100;
   const alert = state === "over" || state === "fast";
   return (
     <div>
@@ -37,19 +40,32 @@ export function BudgetMeter({ budget, status }: { budget: Budget; status: Budget
         aria-valuemax={100}
         aria-valuenow={Math.min(100, Math.round(used * 100))}
         aria-valuetext={`${Math.round(used * 100)}% do limite`}
-        className="relative mt-2 h-2.5">
-        <Bar share={used} color={state === "over" ? "var(--destructive)" : "var(--primary)"} className="h-full" />
+        className="relative mt-2 mb-7 h-2.5">
+        <Bar share={used} color={over ? "var(--destructive)" : "var(--primary)"} className="h-full" />
+        <Activity mode={over ? "visible" : "hidden"}>
+          {/* O que cabia no limite; o vermelho que sobra é o quanto passou. */}
+          <span
+            className="absolute inset-y-0 left-0 rounded-l-full bg-primary"
+            style={{ width: `${(budget.limitCents / spentCents) * 100}%` }}
+          />
+        </Activity>
         <Activity mode={state === "ended" ? "hidden" : "visible"}>
           <span
-            title="Hoje"
+            aria-hidden
             className="absolute -inset-y-1 w-0.5 bg-foreground"
-            style={{ left: `calc(${elapsed * 100}% - 2px)` }}
+            style={{ left: `calc(${mark}% - 1px)` }}
           />
+          <span
+            aria-hidden
+            className="absolute top-full mt-1 text-xs text-muted-foreground"
+            style={{ left: `${mark}%`, transform: `translateX(-${mark}%)` }}>
+            {over ? "limite" : "hoje"}
+          </span>
         </Activity>
       </div>
       <p
         className={cn(
-          "mt-2 flex items-center gap-1.5 text-sm",
+          "flex items-center gap-1.5 text-sm",
           state === "over" ? "font-medium text-destructive" : "text-muted-foreground"
         )}>
         <Activity mode={alert ? "visible" : "hidden"}>

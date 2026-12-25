@@ -1,6 +1,7 @@
 import { IconReceipt, IconSearch } from "@tabler/icons-react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { cn } from "cn";
 import { Activity, useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "../components/ui/button";
@@ -17,7 +18,7 @@ import { EmptyState } from "../ui/empty-state";
 import { PageTitle } from "../ui/section";
 import { TagDot } from "../ui/tag-mark";
 import { newTransaction } from "./stores";
-import { TransactionRow } from "./transaction-row";
+import { ROW_LINE, TransactionRow } from "./transaction-row";
 
 const KINDS = [
   { value: "all", label: "Tudo" },
@@ -187,14 +188,14 @@ function VirtualLedger({ items, tags }: { items: readonly Transaction[]; tags: r
             key={key}
             ref={virtualizer.measureElement}
             data-index={index}
-            className="absolute inset-x-0 top-0"
+            className={cn("absolute inset-x-0 top-0", row.type === "item" && ROW_LINE)}
             style={{ transform: `translateY(${start - margin}px)` }}>
             {row.type === "day" ? (
               <h2 className="flex items-baseline justify-between px-3 pt-5 pb-1.5 text-sm font-semibold">
                 {formatDay(row.day, today)}
                 <Activity mode={row.count > 1 ? "visible" : "hidden"}>
                   <span className="font-normal text-muted-foreground valores">
-                    <span className="sr-only">Saldo do dia: </span>
+                    Saldo do dia {row.cents > 0 ? "+" : ""}
                     {formatMoney(row.cents)}
                   </span>
                 </Activity>

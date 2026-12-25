@@ -1,6 +1,6 @@
 import { IconGauge, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { Activity, useDeferredValue, useState, ViewTransition } from "react";
+import { Activity, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
@@ -11,9 +11,10 @@ import { budgetStatus } from "../domain/budgets";
 import { formatDayShort, monthOf, monthRange } from "../domain/dates";
 import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
+import { incomeOnlyTags } from "../domain/summary";
 import type { Budget } from "../domain/types";
 import { EmptyState } from "../ui/empty-state";
-import { FormField, MoneyField } from "../ui/form-field";
+import { DateField, FormField, MoneyField } from "../ui/form-field";
 import { PageTitle } from "../ui/section";
 import { TagName } from "../ui/tag-mark";
 import { TagPicker } from "../ui/tag-picker";
@@ -23,7 +24,7 @@ type Editing = { open: boolean; budget: Budget | null; round: number };
 
 export function BudgetsPage() {
   // Adiado para o React animar a entrada e a saída dos cartões.
-  const budgets = useDeferredValue(useBudgets());
+  const budgets = useBudgets();
   const transactions = useTransactions();
   const tags = useTags();
   const today = useToday();
@@ -42,7 +43,7 @@ export function BudgetsPage() {
             </Button>
           </Activity>
         }>
-        Um limite por mês ou por período. O risco na barra mostra em que ponto do período você está hoje.
+        Quanto você quer gastar, por mês ou por período, e quanto ainda dá.
       </PageTitle>
       <Activity mode={budgets.length === 0 ? "visible" : "hidden"}>
         <div>
@@ -59,29 +60,29 @@ export function BudgetsPage() {
         {budgets.map((budget) => {
           const own = tags.filter((tag) => budget.tagIds.includes(tag.id));
           return (
-            <ViewTransition key={budget.id}>
-              <li className="grid content-between gap-4 rounded-lg border bg-card p-5">
-                <BudgetMeter budget={budget} status={budgetStatus(budget, transactions, today)} />
-                <div className="flex items-end justify-between gap-3">
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    <span>
-                      {budget.range
-                        ? `${formatDayShort(budget.range.start)} a ${formatDayShort(budget.range.end)}`
-                        : "Renova todo mês"}
-                    </span>
-                    {own.map((tag) => (
-                      <TagName key={tag.id} tag={tag} />
-                    ))}
-                    <Activity mode={own.length === 0 ? "visible" : "hidden"}>
-                      <span>{budget.tagIds.length === 0 ? "Todos os gastos" : "Os rótulos dele foram apagados"}</span>
-                    </Activity>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => edit(budget)} aria-label={`Editar ${budget.name}`}>
-                    Editar
-                  </Button>
+            <li
+              key={budget.id}
+              className="grid content-between gap-4 rounded-lg border bg-card p-5 transition-opacity duration-200 starting:opacity-0">
+              <BudgetMeter budget={budget} status={budgetStatus(budget, transactions, today)} />
+              <div className="flex items-end justify-between gap-3">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span>
+                    {budget.range
+                      ? `${formatDayShort(budget.range.start)} a ${formatDayShort(budget.range.end)}`
+                      : "Renova todo mês"}
+                  </span>
+                  {own.map((tag) => (
+                    <TagName key={tag.id} tag={tag} />
+                  ))}
+                  <Activity mode={own.length === 0 ? "visible" : "hidden"}>
+                    <span>{budget.tagIds.length === 0 ? "Todos os gastos" : "Os rótulos dele foram apagados"}</span>
+                  </Activity>
                 </div>
-              </li>
-            </ViewTransition>
+                <Button variant="outline" size="sm" onClick={() => edit(budget)} aria-label={`Editar ${budget.name}`}>
+                  Editar
+                </Button>
+              </div>
+            </li>
           );
         })}
       </ul>
@@ -102,7 +103,9 @@ const PERIODS = [
 
 function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => void }) {
   const space = useSpace();
-  const month = monthRange(monthOf(useToday()));
+  const today = useToday();
+  const month = monthRange(monthOf(today));
+  const incomeOnly = incomeOnlyTags(useTransactions(), useTags());
   const form = useForm({
     defaultValues: {
       name: budget?.name ?? "",
@@ -145,6 +148,7 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
           <TagPicker
             legend="O que conta"
             hint="Sem escolher nenhum, conta todos os gastos."
+            except={incomeOnly}
             tagIds={field.state.value}
             onChange={field.handleChange}
           />
@@ -158,11 +162,11 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
       <form.Subscribe selector={({ values }) => values.period}>
         {(period) => (
           <Activity mode={period === "range" ? "visible" : "hidden"}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <form.Field
                 name="start"
                 validators={{ onSubmit: ({ value }) => (isDay(value) ? undefined : "Escolha o começo.") }}>
-                {(field) => <FormField field={field} label="Começa" type="date" />}
+                {(field) => <DateField field={field} label="Começa" today={today} />}
               </form.Field>
               <form.Field
                 name="end"
@@ -172,7 +176,7 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
                       ? undefined
                       : "Precisa ser depois do começo.",
                 }}>
-                {(field) => <FormField field={field} label="Termina" type="date" />}
+                {(field) => <DateField field={field} label="Termina" today={today} />}
               </form.Field>
             </div>
           </Activity>

@@ -48,7 +48,8 @@ export function PaceChart({
       crosshair({ y: false }),
     ],
     scales: {
-      x: { scale: () => scaleLinear().domain([1, 31]), axis: { ticks: { values: [1, 10, 20, 31], size: 0 } } },
+      // Uma escala pronta guarda o mês inteiro; uma função seria ajustada só aos dias que já têm dados.
+      x: { scale: scaleLinear().domain([1, 31]), axis: { ticks: { values: [1, 10, 20, 31], size: 0 } } },
       y: {
         scale: scaleLinear,
         nice: 3,

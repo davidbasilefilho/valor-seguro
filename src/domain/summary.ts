@@ -75,3 +75,14 @@ export function dailySpend(transactions: readonly Transaction[], month: string):
     if (kind === "expense") days[Number(date.slice(8)) - 1]! += amountCents;
   return days;
 }
+
+/** Rótulos que só receberam entradas, como o salário: não têm gasto para limitar. */
+export function incomeOnlyTags(transactions: readonly Transaction[], tags: readonly Tag[]): Set<string> {
+  const used = (kind: Transaction["kind"]) =>
+    new Set(transactions.filter((item) => item.kind === kind).flatMap(({ tagIds }) => tagIds));
+  const spent = used("expense");
+  const received = used("income");
+  return new Set(
+    tags.filter(({ id, name }) => !spent.has(id) && (received.has(id) || name === "Salário")).map(({ id }) => id)
+  );
+}

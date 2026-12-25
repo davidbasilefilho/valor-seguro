@@ -4,8 +4,9 @@ import { budgetStatus } from "../src/domain/budgets";
 import { addMonths, formatDay, makeDay, monthRange } from "../src/domain/dates";
 import { toCsv } from "../src/domain/export";
 import { moneyAsTyped, parseMoney } from "../src/domain/money";
-import { moneyInPlace, parseQuickEntry, tagCompletions } from "../src/domain/quick-entry";
-import { cumulativeSpend, dailySpend, monthlyTotals, spendByTag } from "../src/domain/summary";
+import { moneyInPlace, parseQuickEntry, splitEntries, tagCompletions, unfinishedTag } from "../src/domain/quick-entry";
+import { cumulativeSpend, dailySpend, incomeOnlyTags, monthlyTotals, spendByTag } from "../src/domain/summary";
+import { rankTags } from "../src/domain/tag-words";
 import type { Budget, Tag, Transaction } from "../src/domain/types";
 
 const today = "2026-12-24"; // quinta-feira
@@ -56,6 +57,8 @@ describe("lançamento rápido", () => {
   });
   test.each([
     ["pão 5 anteontem", "2026-12-22"],
+    ["pão 5 amanhã", "2026-12-25"],
+    ["pão 5 depois de amanha", "2026-12-26"],
     ["pão 5 12/11", "2026-11-12"],
     ["pão 5 12/11/25", "2025-11-12"],
     ["pão 5 dia 30", "2026-11-30"],
@@ -156,6 +159,56 @@ describe("valor enquanto é digitado", () => {
     expect(moneyAsTyped("R$ 1234,5", null, false)).toBe("1.234,50");
     expect(moneyAsTyped("1.23", "", false)).toBe("123");
   });
+});
+
+describe("mais de um lançamento na frase", () => {
+  const split = (text: string) => splitEntries(text, { today, tags, history: [] });
+  test("cada valor vira um gasto, e o dia e o rótulo do fim valem para todos", () => {
+    expect(split("café 7 e pão 5 ontem #casa")).toMatchObject([
+      { title: "Café", amountCents: 700, date: "2026-12-23", tagIds: ["t-casa"] },
+      { title: "Pão", amountCents: 500, date: "2026-12-23", tagIds: ["t-casa"] },
+    ]);
+    const text = "luz 90, água 40";
+    const parts = split(text).flatMap((entry) => entry.parts);
+    expect(parts.map(({ start, end }) => text.slice(start, end))).toEqual(["90", "40"]);
+  });
+  test("cada valor vira dinheiro com o próprio número", () => {
+    const text = "café 7 e pão 5,50 ";
+    expect(moneyInPlace(text, { parts: split(text).flatMap((entry) => entry.parts) })).toEqual({
+      start: 5,
+      end: 6,
+      text: "R$ 7,00",
+    });
+  });
+  test.each(["pão e leite 12", "10 pães e 5 pizzas 90", "mercado 84,90, ontem", "café 7", ""])("%p é um só", (text) =>
+    expect(split(text)).toEqual([])
+  );
+});
+
+test("sabe quando o rótulo está pela metade", () => {
+  expect(unfinishedTag("cinema 30 #ca", tags)).toBe("ca");
+  expect(unfinishedTag("cinema 30 #casa", tags)).toBeNull();
+  expect(unfinishedTag("cinema 30 #ca ", tags)).toBeNull();
+  expect(unfinishedTag("cinema 30 #pet", tags)).toBeNull();
+});
+
+test("na primeira vez, o título já diz o rótulo; depois vale o que a pessoa escolheu", () => {
+  expect(parse("conta de luz 90")).toMatchObject({ tagIds: ["t-casa"], learned: true });
+  expect(parse("luz 90 #saúde")).toMatchObject({ tagIds: ["t-saude"], learned: false });
+  expect(parse("luz 90", [tx({ title: "Luz" })])).toMatchObject({ tagIds: [] });
+});
+
+test("sugere primeiro o rótulo que o título já diz", () => {
+  const income = new Set(["t-casa"]);
+  const names = (title: string, kind: "income" | "expense") => rankTags(tags, title, kind, income).map(({ id }) => id);
+  expect(names("Farmácia", "expense")[0]).toBe("t-saude");
+  expect(names("Presente", "expense").at(-1)).toBe("t-casa");
+  expect(names("Presente", "income")[0]).toBe("t-casa");
+});
+
+test("rótulo que só recebeu entradas não entra em orçamento", () => {
+  const list = [tx({ kind: "income", tagIds: ["t-casa"] }), tx({ tagIds: ["t-saude"] })];
+  expect([...incomeOnlyTags(list, tags)]).toEqual(["t-casa"]);
 });
 
 test("soma o que saiu em cada dia do mês", () => {

@@ -35,7 +35,7 @@ function ToggleGroup<Value extends string>({
         <TogglePrimitive
           key={option.value}
           value={option.value}
-          className="h-9 rounded-sm px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-pressed:font-semibold data-pressed:text-foreground">
+          className="h-11 rounded-sm px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-pressed:font-semibold data-pressed:text-foreground md:h-9">
           {option.label}
         </TogglePrimitive>
       ))}

@@ -54,6 +54,10 @@ export const formatMonthName = (month: string) => monthLong(`${month}-01`);
 export const formatMonthShort = (month: string) => monthShort(`${month}-01`).replace(".", "");
 export const formatDayShort = (day: string) => dayShort(day).replace(".", "");
 
+/** "Hoje", "Ontem" e "Amanhã" em toda parte; os outros dias, curtos. */
+export const formatDayNear = (day: string, now: string) =>
+  Math.abs(daysBetween(day, now)) <= 1 ? formatDay(day, now) : formatDayShort(day);
+
 export function formatDay(day: string, now = today()) {
   if (day === now) return "Hoje";
   if (day === addDays(now, -1)) return "Ontem";

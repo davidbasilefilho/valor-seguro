@@ -19,8 +19,10 @@ export const isColor = (value: string): value is ColorName => COLORS.some((color
 
 export const colorVar = (name: string) => `var(--nota-${isColor(name) ? name : "lobo"})`;
 
-/** A cor menos usada, para rótulos criados sem escolher uma. */
+/** A cor menos usada, para rótulos criados sem escolher uma. O cinza fica de fora: parece "Sem rótulo". */
 export function nextColor(used: readonly string[]): ColorName {
   const count = (name: string) => used.filter((color) => color === name).length;
-  return COLORS.reduce((best, color) => (count(color.name) < count(best.name) ? color : best)).name;
+  return COLORS.filter(({ name }) => name !== "lobo").reduce((best, color) =>
+    count(color.name) < count(best.name) ? color : best
+  ).name;
 }

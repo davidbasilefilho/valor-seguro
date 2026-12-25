@@ -1,6 +1,6 @@
 import { IconPlus, IconTags, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { Activity, useDeferredValue, useState, ViewTransition } from "react";
+import { Activity, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
@@ -19,10 +19,16 @@ import { FormField } from "../ui/form-field";
 import { PageTitle } from "../ui/section";
 import { TagDot } from "../ui/tag-mark";
 
+type Totals = Record<"spent" | "received", ReadonlyMap<string, number>>;
+const SIDES = [
+  { label: "Saiu", of: (totals: Totals) => totals.spent },
+  { label: "Entrou", of: (totals: Totals) => totals.received },
+] as const;
+
 type Editing = { open: boolean; tag: Tag | null; round: number };
 
 export function TagsPage() {
-  const tags = useDeferredValue(useTags());
+  const tags = useTags();
   const transactions = useTransactions();
   const month = monthOf(useToday());
   const [editing, setEditing] = useState<Editing>({ open: false, tag: null, round: 0 });
@@ -32,8 +38,14 @@ export function TagsPage() {
   const uses = new Map<string, number>();
   for (const { tagIds } of transactions) for (const id of tagIds) uses.set(id, (uses.get(id) ?? 0) + 1);
   const spent = new Map<string, number>();
+  const received = new Map<string, number>();
   for (const { kind, tagIds, amountCents } of inMonth(transactions, month))
-    if (kind === "expense") for (const id of tagIds) spent.set(id, (spent.get(id) ?? 0) + amountCents);
+    for (const id of tagIds) {
+      const totals = kind === "expense" ? spent : received;
+      totals.set(id, (totals.get(id) ?? 0) + amountCents);
+    }
+
+  const totals = { spent, received };
 
   return (
     <>
@@ -47,7 +59,7 @@ export function TagsPage() {
             </Button>
           </Activity>
         }>
-        Também dá para criar um rótulo ao lançar: escreva # e o nome.
+        Juntam lançamentos parecidos. Os valores são os de {formatMonthName(month)}.
       </PageTitle>
       <Activity mode={tags.length === 0 ? "visible" : "hidden"}>
         <div>
@@ -63,25 +75,29 @@ export function TagsPage() {
         {tags.map((tag) => {
           const count = uses.get(tag.id) ?? 0;
           return (
-            <ViewTransition key={tag.id}>
-              <li>
-                <Item onClick={() => edit(tag)} className="min-h-16 border bg-card">
-                  <TagDot color={tag.color} className="size-4" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{tag.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {count === 0 ? "Sem lançamentos" : count === 1 ? "1 lançamento" : `${count} lançamentos`}
-                    </span>
+            <li key={tag.id} className="transition-opacity duration-200 starting:opacity-0">
+              <Item onClick={() => edit(tag)} className="min-h-16 border bg-card">
+                <TagDot color={tag.color} className="size-4" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{tag.name}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {count === 0 ? "Sem lançamentos" : count === 1 ? "1 lançamento" : `${count} lançamentos`}
                   </span>
-                  <Activity mode={spent.has(tag.id) ? "visible" : "hidden"}>
-                    <span className="text-right valores">
-                      <span className="block font-semibold">{formatMoney(spent.get(tag.id) ?? 0)}</span>
-                      <span className="text-sm text-muted-foreground">em {formatMonthName(month)}</span>
-                    </span>
-                  </Activity>
-                </Item>
-              </li>
-            </ViewTransition>
+                </span>
+                <span className="text-right text-sm text-muted-foreground valores">
+                  {SIDES.map(({ of, label }) => (
+                    <Activity key={label} mode={of(totals).has(tag.id) ? "visible" : "hidden"}>
+                      <span className="block">
+                        {label}{" "}
+                        <span className="font-semibold text-foreground">
+                          {formatMoney(of(totals).get(tag.id) ?? 0)}
+                        </span>
+                      </span>
+                    </Activity>
+                  ))}
+                </span>
+              </Item>
+            </li>
           );
         })}
       </ul>

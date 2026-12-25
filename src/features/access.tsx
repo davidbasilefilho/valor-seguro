@@ -1,17 +1,16 @@
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useSelector } from "@tanstack/react-store";
 import { cn } from "cn";
-import { Activity, useState, useSyncExternalStore } from "react";
+import { Activity, useState } from "react";
 
 import { Button, buttonClass } from "../components/ui/button";
 import { signIn, signUp } from "../data/account";
 import { auth, AuthError } from "../data/auth";
-import { sessionStore } from "../data/session";
 import { Brand } from "../ui/brand";
 import { FormField } from "../ui/form-field";
 import { Texture } from "../ui/texture";
+import { useSessionKind } from "./session-kind";
 
 const link = buttonClass({ variant: "link", size: "inline" });
 const messageOf = (error: unknown) =>
@@ -21,20 +20,6 @@ const email = ({ value }: { value: string }) =>
   /^\S+@\S+\.\S+$/.test(value.trim()) ? undefined : "Escreva o e-mail completo, como nome@exemplo.com.";
 const newPassword = ({ value }: { value: string }) =>
   value.length >= 10 ? undefined : "A senha precisa de pelo menos 10 caracteres.";
-
-/**
- * Quem usa o app neste aparelho. Vazio na página pronta que vem do servidor e até a hidratação, para o HTML das duas
- * bater.
- */
-const useSessionKind = () => {
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
-  const kind = useSelector(sessionStore, (session) => session?.kind);
-  return mounted ? kind : undefined;
-};
 
 const HOME = { to: "/", label: "Voltar ao início" } as const;
 

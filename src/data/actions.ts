@@ -1,4 +1,5 @@
 import { nextColor } from "../domain/colors";
+import { formatDayNear, today } from "../domain/dates";
 import { fitBudget, fitTag, fitTransaction } from "../domain/limits";
 import { formatMoney } from "../domain/money";
 import { normalize } from "../domain/text";
@@ -67,7 +68,8 @@ export function addTransaction(space: Space, { newTags, ...draft }: TransactionD
     for (const tag of created) tags.insert(tag);
     transactions.insert(fitTransaction({ ...draft, id, tagIds: [...draft.tagIds, ...ids], createdAt: Date.now() }));
   });
-  undoable(`${draft.title}, ${formatMoney(draft.amountCents)}`, () =>
+  const day = draft.date === today() ? "" : `, ${formatDayNear(draft.date, today()).toLowerCase()}`;
+  undoable(`${draft.title}, ${formatMoney(draft.amountCents)}${day}`, () =>
     write(space, ({ transactions }) => void transactions.delete(id))
   );
 }

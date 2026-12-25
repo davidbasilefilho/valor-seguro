@@ -22,7 +22,7 @@ function Select({
         data-slot="select"
         aria-label={label}
         className={cn(
-          "flex h-11 min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-base transition-colors outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30",
+          "flex h-11 min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-base transition-[background-color,border-color,box-shadow] duration-150 outline-none hover:bg-muted focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary dark:bg-input/30",
           className
         )}>
         <SelectPrimitive.Value className="truncate" />

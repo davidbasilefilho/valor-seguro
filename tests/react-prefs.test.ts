@@ -73,3 +73,8 @@ test("controle só nasce em src/components/ui, com os três cantos do tema", () 
   expect(outside.filter((hit) => !hit.startsWith("src/components/ui/"))).toEqual([]);
   expect(scan([/\brounded(-[a-z]{1,2})?-(xs|xl|\dxl|\[)/])).toEqual([]);
 });
+
+test("a lista não anima por <ViewTransition>, que faz perder o que se digita", () => {
+  // O React desliga os eventos da página enquanto prepara a transição: um Enter dado nesse instante sumia.
+  expect(scan([/<ViewTransition/])).toEqual([]);
+});

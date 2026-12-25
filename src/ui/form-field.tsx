@@ -1,9 +1,11 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "cn";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 
+import { CalendarButton } from "../components/ui/calendar";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { makeDay } from "../domain/dates";
 import { moneyAsTyped } from "../domain/money";
 
 type Props = Omit<React.ComponentProps<"input">, "value" | "onChange" | "onBlur" | "name"> & {
@@ -87,6 +89,47 @@ export function MoneyField({ field, label, hint, className, large, ...input }: P
             }}
             className={large ? "h-16 pl-16 text-[length:inherit] md:text-[length:inherit]" : "pl-10"}
           />
+        </div>
+      )}
+    </Frame>
+  );
+}
+
+const written = (day: string) => (day ? day.split("-").toReversed().join("/") : "");
+
+/**
+ * Um dia escrito como em português, 24/12/2026, qualquer que seja o idioma do navegador. O valor do campo é
+ * `AAAA-MM-DD`.
+ */
+export function DateField({ field, label, hint, className, today }: Props & { today: string }) {
+  const value = field.state.value as string;
+  // O que foi digitado só vale enquanto o campo não mudar por outro caminho, como o calendário.
+  const [typed, setTyped] = useState({ text: written(value), value });
+  return (
+    <Frame field={field} label={label} hint={hint} className={className}>
+      {(control) => (
+        <div className="relative">
+          <Input
+            {...control}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="dd/mm/aaaa"
+            value={typed.value === value ? typed.text : written(value)}
+            onChange={({ target, nativeEvent }) => {
+              const digits = target.value.replace(/\D/g, "").slice(0, 8);
+              const adding = !(nativeEvent as InputEvent).inputType?.startsWith("delete");
+              const text = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join("/");
+              const slash = adding && (digits.length === 2 || digits.length === 4) ? "/" : "";
+              const [day, month, year] = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].map(Number);
+              const next = (digits.length === 8 && makeDay(year!, month!, day!)) || "";
+              setTyped({ text: text + slash, value: next });
+              field.handleChange(next);
+            }}
+            className="pr-12 valores"
+          />
+          <span className="absolute inset-y-0 right-0.5 grid place-items-center">
+            <CalendarButton value={value} today={today} onPick={field.handleChange} />
+          </span>
         </div>
       )}
     </Frame>

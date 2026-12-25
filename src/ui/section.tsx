@@ -31,10 +31,10 @@ export const PageTitle = ({
   action?: React.ReactNode;
   children?: React.ReactNode;
 }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
     <div>
       <h1 className="text-3xl titulo">{title}</h1>
-      <p className="mt-1 max-w-prose text-muted-foreground empty:hidden">{children}</p>
+      <p className="mt-2.5 max-w-prose text-muted-foreground empty:hidden">{children}</p>
     </div>
     {action}
   </div>

@@ -32,6 +32,13 @@ const add = async (p, t) => {
     await a.locator("#experimente").waitFor();
   }
   ok(true, "as telas de entrada têm volta para o início");
+  const [cs, sem] = await mk("sem valor");
+  await sem.goto(B);
+  await sem.fill("#experimente", "padaria");
+  await sem.getByRole("button", { name: "Começar a usar" }).first().click();
+  await sem.waitForURL("**/painel");
+  ok((await sem.inputValue("#lancar")) === "padaria", "o que foi escrito sem valor vai junto para o painel");
+  await cs.close();
   await a.fill("#experimente", "padaria 12,50 ontem #cafés");
   const exemplo = a.getByRole("region", { name: "Um mês de exemplo com o seu gasto" });
   await exemplo.getByText("Padaria").waitFor();
@@ -48,7 +55,8 @@ const add = async (p, t) => {
   ok(!(await row(a, "Mercado.*84,90").count()), "desfazer lançamento");
   await add(a, "mercado 84,90 #mercado");
   await add(a, "cinema");
-  ok(await a.getByText("Falta o valor. Escreva").isVisible(), "avisa que falta o valor");
+  await a.getByText("Falta o valor. Escreva").waitFor();
+  ok(true, "avisa que falta o valor");
   await a.fill("#lancar", "");
   await a.focus("#lancar");
   await a.keyboard.type("feira 38,50 ");
@@ -67,6 +75,23 @@ const add = async (p, t) => {
   await a.getByRole("dialog").getByRole("button", { name: "Lançar", exact: true }).click();
   await row(a, "Freela.*1.200,00").waitFor();
   ok(true, "lança uma entrada pelo formulário");
+  await add(a, "show 80 #la");
+  await a.waitForFunction(() => document.querySelector("#lancar").value.endsWith("#Lazer "));
+  await a.press("#lancar", "Enter");
+  await row(a, "Show.*Lazer.*80,00").waitFor();
+  ok(!(await row(a, "Show").innerText()).includes("La\n"), "Enter completa o rótulo pela metade antes de lançar");
+  await add(a, "café 7 e pão 5");
+  await row(a, "Café.*7,00").waitFor();
+  await row(a, "Pão.*5,00").waitFor();
+  ok(true, "dois valores na frase viram dois lançamentos");
+  const seguidos = ["pilha", "cola", "fita", "clipe", "caneta", "régua"];
+  for (const [i, nome] of seguidos.entries()) await add(a, `${nome} ${i + 1},50 ontem`);
+  await row(a, "Régua").waitFor();
+  const anotados = await a.locator("main").innerText();
+  ok(
+    seguidos.every((nome) => anotados.toLowerCase().includes(nome)),
+    "lançar em sequência, sem pausa, não perde nenhum"
+  );
   await a.goto(B + "/orcamentos");
   await a.getByRole("button", { name: "Criar um orçamento" }).click();
   await a.getByLabel("Nome", { exact: true }).fill("Mercado do mês");

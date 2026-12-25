@@ -57,7 +57,7 @@ export function EntryField({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-lg border-2 border-input bg-card p-2 pl-4 text-foreground transition-colors focus-within:border-primary",
+        "flex flex-wrap items-center gap-2 rounded-lg border-2 border-input bg-card p-2 pl-4 text-foreground transition-[border-color] duration-150 focus-within:border-primary",
         invalid && "border-destructive focus-within:border-destructive",
         className
       )}>

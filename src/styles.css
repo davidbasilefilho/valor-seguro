@@ -13,8 +13,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Papel frio, tinta petróleo e o amarelo da nota de 20 na moeda da marca e no que
- * acabou de ser escrito. As cores dos rótulos são as das cédulas do real.
+ * Papel frio, tinta petróleo e o amarelo da nota de 20 na moeda da marca e nos
+ * avisos. As cores dos rótulos são as das cédulas do real.
  */
 :root {
   color-scheme: light;
@@ -140,6 +140,10 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Nas telas do app, para o conteúdo não andar de lado entre uma que rola e outra que não. */
+  html:has(#conteudo) {
+    scrollbar-gutter: stable;
   }
   html {
     -webkit-tap-highlight-color: transparent;

@@ -29,12 +29,14 @@ App de finanças pessoais em pt-BR: a pessoa escreve o gasto numa frase e o app 
 ## Interface
 
 - O app é para pessoas organizando a própria vida financeira. Os textos falam do dinheiro delas, não da tecnologia.
-- Cores: tinta petróleo sobre papel frio, com a faixa petróleo (`--faixa`) no topo da capa e no resumo do mês. O dourado (`--moeda`) fica na marca e no dia mais caro; o amarelo (`--realce`), no que acabou de ser escrito. A textura é o V da marca repetido (`src/ui/texture.tsx`). As cores estão em `src/styles.css`; a ordem delas em `src/domain/colors.ts` foi validada para daltonismo, então o nome do rótulo acompanha sempre a cor.
+- Cores: tinta petróleo sobre papel frio, com a faixa petróleo (`--faixa`) no topo da capa e no resumo do mês. O dourado (`--moeda`) fica na marca e no dia mais caro; o amarelo (`--realce`), em avisos. A textura é o V da marca repetido (`src/ui/texture.tsx`). As cores estão em `src/styles.css`; a ordem delas em `src/domain/colors.ts` foi validada para daltonismo, então o nome do rótulo acompanha sempre a cor.
 - Todo controle vem de `src/components/ui`, e os cantos são três: `rounded-sm` dentro de um controle, `rounded-md` nos controles, `rounded-lg` nas superfícies. `tests/react-prefs.test.ts` cobra os dois.
 - Há três jeitos de lançar, e os três ficam à vista: a frase, o formulário ("Preencher campos" e o "+" do celular) e repetir um lançamento de sempre.
 - `EntryField` é um `<textarea>` transparente sobre a mesma frase formatada (`Phrase`), com as mesmas medidas de letra. O destaque não pode mudar a largura do texto, senão o cursor sai do lugar. O valor vira `R$` por `execCommand("insertText")`, o único jeito de a troca entrar no desfazer do navegador.
+- A barra da frase fica em Painel e Lançamentos; nas outras telas, "Novo lançamento" abre o formulário.
+- Datas aparecem por `formatDayNear` ou `formatDay`, e são digitadas em `DateField`: o campo nativo segue o idioma do navegador.
 - Não dê a um componente o nome de um global (`Symbol`, por exemplo): o código do React Compiler usa o global e quebra só no build.
-- Mostrar e esconder usa `<Activity>`. Troca de rota anima pelo `defaultViewTransition` do Router; não envolva o `<Outlet>` em `<ViewTransition>`. Atalhos usam o TanStack Hotkeys.
+- Mostrar e esconder usa `<Activity>`. Troca de rota anima pelo `defaultViewTransition` do Router; `<ViewTransition>` fica de fora: o React desliga os eventos da página enquanto o prepara, e o que se digita nesse instante some. Item novo de lista entra com `starting:` no CSS. Atalhos usam o TanStack Hotkeys.
 - Ação reversível acontece na hora e oferece desfazer; confirmação fica para o que não tem volta.
 - Um script inline novo entra sozinho no CSP, porque `scripts/finish-build.ts` calcula os hashes. Um endereço externo novo precisa entrar na política desse arquivo.
 

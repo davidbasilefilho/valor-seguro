@@ -1,6 +1,7 @@
+import { IconGauge } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { Activity, lazy, Suspense, useDeferredValue, ViewTransition } from "react";
+import { Activity, lazy, Suspense } from "react";
 
 import { buttonClass } from "../components/ui/button";
 import { Collapsible } from "../components/ui/collapsible";
@@ -21,10 +22,11 @@ import {
   type TagSpend,
 } from "../domain/summary";
 import { Bar } from "../ui/bar";
+import { EmptyState } from "../ui/empty-state";
 import { Section } from "../ui/section";
 import { BudgetMeter } from "./budget-meter";
 import { MonthNote } from "./month-note";
-import { TransactionRow } from "./transaction-row";
+import { ROW_LINE, TransactionRow } from "./transaction-row";
 import { Welcome } from "./welcome";
 
 // Os gráficos vêm num pedaço à parte: os números do mês não esperam por eles.
@@ -40,9 +42,14 @@ export function Dashboard({ month: asked }: { month: string | undefined }) {
   const today = useToday();
   const currentMonth = monthOf(today);
   const month = asked && asked < currentMonth ? asked : currentMonth;
-  // Adiado para o React animar a chegada e a saída das linhas.
-  const own = useDeferredValue(inMonth(transactions, month));
+  const own = inMonth(transactions, month);
   const spend = spendByTag(own, tags);
+  // No mês corrente, o que acabou de ser anotado aparece primeiro, qualquer que seja o dia dele.
+  const latest = month === currentMonth ? transactions.toSorted((a, b) => b.createdAt - a.createdAt) : own;
+  const months = monthlyTotals(transactions, month, 6);
+  // Meses de antes do primeiro lançamento não são meses sem gasto.
+  const known = months.slice(months.findIndex((item) => item.incomeCents + item.expenseCents > 0));
+  const compare = known.length > 1;
   if (transactions.length === 0) return <Welcome />;
   return (
     <div className="grid gap-10">
@@ -56,10 +63,12 @@ export function Dashboard({ month: asked }: { month: string | undefined }) {
       <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
         <Pace month={month} today={today} />
         <SpendByTag spend={spend} month={month} />
-        <Months month={month} />
-        <Budgets />
+        <Activity mode={compare ? "visible" : "hidden"}>
+          <Months months={known} />
+        </Activity>
+        <Budgets wide={!compare} />
         <Section
-          title="Últimos lançamentos"
+          title={month === currentMonth ? "Anotados por último" : "Últimos lançamentos"}
           className="md:col-span-2"
           aside={
             <Link to="/lancamentos" search={{ mes: month }} className={more}>
@@ -67,15 +76,15 @@ export function Dashboard({ month: asked }: { month: string | undefined }) {
             </Link>
           }>
           <ul className="-mx-3">
-            {own.slice(0, 6).map((item) => (
-              <ViewTransition key={item.id}>
-                <li>
-                  <TransactionRow item={item} tags={tags} showDay />
-                </li>
-              </ViewTransition>
+            {latest.slice(0, 6).map((item) => (
+              <li
+                key={item.id}
+                className={cn("relative", ROW_LINE, "transition-opacity duration-200 starting:opacity-0")}>
+                <TransactionRow item={item} tags={tags} showDay />
+              </li>
             ))}
           </ul>
-          <Activity mode={own.length === 0 ? "visible" : "hidden"}>
+          <Activity mode={latest.length === 0 ? "visible" : "hidden"}>
             <p className="text-muted-foreground">Nada lançado em {formatMonth(month)}.</p>
           </Activity>
         </Section>
@@ -107,17 +116,24 @@ function Pace({ month, today }: { month: string; today: string }) {
             : `${formatMoneyRound(Math.abs(difference))} ${difference > 0 ? "a mais" : "a menos"} que em ${name}${until}.`}
       </p>
       <Suspense fallback={chartSpace}>
-        <PaceChart current={current} previous={previous} month={month} previousMonth={previousMonth} />
+        <PaceChart
+          current={current}
+          previous={before === 0 ? [] : previous}
+          month={month}
+          previousMonth={previousMonth}
+        />
       </Suspense>
       <ul className="mt-2 flex gap-5 text-sm text-muted-foreground">
         <li className="flex items-center gap-2">
           <span aria-hidden className="h-0.5 w-5 bg-primary" />
           {formatMonthName(month)}
         </li>
-        <li className="flex items-center gap-2">
-          <span aria-hidden className="w-5 border-t-2 border-dotted border-muted-foreground" />
-          {name}
-        </li>
+        <Activity mode={before === 0 ? "hidden" : "visible"}>
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="w-5 border-t-2 border-dotted border-muted-foreground" />
+            {name}
+          </li>
+        </Activity>
       </ul>
     </Section>
   );
@@ -125,7 +141,6 @@ function Pace({ month, today }: { month: string; today: string }) {
 
 function SpendByTag({ spend, month }: { spend: readonly TagSpend[]; month: string }) {
   const total = spend.reduce((sum, item) => sum + item.cents, 0);
-  const largest = spend[0]?.cents ?? 1;
   const shown = spend.slice(0, 6);
   const rest = spend.slice(6).reduce((sum, item) => sum + item.cents, 0);
   return (
@@ -147,7 +162,7 @@ function SpendByTag({ spend, month }: { spend: readonly TagSpend[]; month: strin
                   <span className="font-semibold">{formatMoney(cents)}</span>
                 </span>
               </span>
-              <Bar share={cents / largest} color={tag ? colorVar(tag.color) : "var(--input)"} />
+              <Bar share={cents / total} color={tag ? colorVar(tag.color) : "var(--input)"} />
             </Link>
           </li>
         ))}
@@ -159,10 +174,9 @@ function SpendByTag({ spend, month }: { spend: readonly TagSpend[]; month: strin
   );
 }
 
-function Months({ month }: { month: string }) {
-  const months = monthlyTotals(useTransactions(), month, 6);
+function Months({ months }: { months: ReturnType<typeof monthlyTotals> }) {
   return (
-    <Section title="Últimos seis meses">
+    <Section title={`Últimos ${months.length} meses`}>
       <Suspense fallback={chartSpace}>
         <MonthsChart months={months} />
       </Suspense>
@@ -190,7 +204,7 @@ function Months({ month }: { month: string }) {
   );
 }
 
-function Budgets() {
+function Budgets({ wide }: { wide: boolean }) {
   const budgets = useBudgets();
   const transactions = useTransactions();
   const today = useToday();
@@ -201,17 +215,27 @@ function Budgets() {
   return (
     <Section
       title="Orçamentos"
+      className={wide ? "md:col-span-2" : ""}
       aside={
         <Link to="/orcamentos" className={more}>
-          {active.length === 0 ? "Criar um orçamento" : "Ver todos"}
+          Ver todos
         </Link>
       }>
       <Activity mode={active.length === 0 ? "visible" : "hidden"}>
-        <p className="text-muted-foreground">
-          Defina quanto quer gastar por mês, no total ou num rótulo, e acompanhe aqui quanto ainda dá por dia.
-        </p>
+        <div>
+          <EmptyState
+            icon={IconGauge}
+            title="Quanto você quer gastar por mês?"
+            action={
+              <Link to="/orcamentos" className={buttonClass({ variant: "outline" })}>
+                Criar um orçamento
+              </Link>
+            }>
+            Defina quanto quer gastar por mês, no total ou num rótulo, e acompanhe aqui quanto ainda dá por dia.
+          </EmptyState>
+        </div>
       </Activity>
-      <ul className="grid gap-6">
+      <ul className={cn("grid gap-6", wide && "md:grid-cols-2 md:gap-x-12")}>
         {active.slice(0, 4).map(({ budget, status }) => (
           <li key={budget.id}>
             <BudgetMeter budget={budget} status={status} />

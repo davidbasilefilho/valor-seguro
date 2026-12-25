@@ -10,7 +10,8 @@ import {
   IconTags,
   IconUserCircle,
 } from "@tabler/icons-react";
-import { Link, Outlet } from "@tanstack/react-router";
+import { useHotkey } from "@tanstack/react-hotkeys";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { Activity, useEffect } from "react";
 
@@ -19,7 +20,7 @@ import { adoptGuestData } from "../data/account";
 import { useSpace } from "../data/hooks";
 import type { Status } from "../data/space";
 import { Brand } from "../ui/brand";
-import { QuickEntryBar } from "./quick-entry-bar";
+import { focusQuickEntry, QuickEntryBar } from "./quick-entry-bar";
 import { newTransaction } from "./stores";
 import { TransactionEditor } from "./transaction-editor";
 
@@ -79,6 +80,10 @@ function ExpiredNotice() {
 
 export function AppLayout() {
   const space = useSpace();
+  // Conta, orçamentos e rótulos cuidam de outra coisa: lá a barra vira um botão.
+  const phrase = useLocation({ select: ({ pathname }) => pathname === "/painel" || pathname === "/lancamentos" });
+  useHotkey("Shift+N", () => newTransaction());
+  useHotkey("N", () => (phrase ? focusQuickEntry() : newTransaction()));
   useEffect(() => {
     void adoptGuestData(space);
   }, [space]);
@@ -103,7 +108,7 @@ export function AppLayout() {
         className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Pular para o conteúdo
       </a>
-      <header className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 md:px-6">
+      <header className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 md:px-6">
         <Link
           to="/painel"
           aria-label="Valor Seguro, painel"
@@ -134,20 +139,28 @@ export function AppLayout() {
             ))}
           </ul>
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <Activity mode={phrase ? "hidden" : "visible"}>
+            <Button size="sm" variant="outline" className="hidden md:inline-flex" onClick={() => newTransaction()}>
+              <IconPlus aria-hidden />
+              Novo lançamento
+            </Button>
+          </Activity>
           <SyncStatus />
         </div>
       </header>
-      <QuickEntryBar />
+      <Activity mode={phrase ? "visible" : "hidden"}>
+        <QuickEntryBar />
+      </Activity>
       <main
         id="conteudo"
         tabIndex={-1}
-        className="mx-auto max-w-6xl px-4 pt-6 outline-none [view-transition-name:conteudo] md:px-6 md:pt-8">
+        className="mx-auto max-w-7xl px-4 pt-6 outline-none [view-transition-name:conteudo] md:px-6 md:pt-8">
         <ExpiredNotice />
         <Outlet />
       </main>
       <TabBar />
-      <TransactionEditor />
+      <TransactionEditor phrase={phrase} />
     </div>
   );
 }

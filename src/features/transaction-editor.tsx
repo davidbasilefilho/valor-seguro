@@ -14,14 +14,14 @@ import { addDays } from "../domain/dates";
 import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
 import type { EntryPart } from "../ui/entry-parts";
-import { FormField, MoneyField } from "../ui/form-field";
+import { DateField, FormField, MoneyField } from "../ui/form-field";
 import { TagPicker } from "../ui/tag-picker";
 import { titleOf } from "./draft";
 import { KINDS } from "./kinds";
 import { Repeats, useRepeats } from "./repeats";
 import { closeEditor, editor, QUICK_ENTRY_ID } from "./stores";
 
-export function TransactionEditor() {
+export function TransactionEditor({ phrase }: { phrase: boolean }) {
   const { open, id, draft, focus } = useSelector(editor, (state) => state);
   const form = useRef<HTMLDivElement>(null);
   const toPhrase = useRef(false);
@@ -29,13 +29,13 @@ export function TransactionEditor() {
     <Dialog open={open} onOpenChange={(next) => !next && closeEditor()}>
       <DialogContent
         finalFocus={() => {
-          const phrase = toPhrase.current;
+          const wanted = toPhrase.current;
           toPhrase.current = false;
-          return phrase ? document.getElementById(QUICK_ENTRY_ID) : true;
+          return wanted ? document.getElementById(QUICK_ENTRY_ID) : true;
         }}
         initialFocus={() => form.current?.querySelector<HTMLElement>(`[data-part=${focus}] :is(input, button)`)}>
         <DialogTitle>{id ? "Editar lançamento" : "Novo lançamento"}</DialogTitle>
-        <Activity mode={id ? "hidden" : "visible"}>
+        <Activity mode={id || !phrase ? "hidden" : "visible"}>
           <Button
             variant="link"
             size="inline"
@@ -87,6 +87,7 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
   const space = useSpace();
   const tags = useTags();
   const repeats = useRepeats().length > 0;
+  const today = useToday();
   const form = useForm({
     defaultValues: { ...draft, amount: draft.amountCents ? formatDecimal(draft.amountCents) : "" },
     onSubmit: ({ value: { amount, ...value } }) => {
@@ -142,7 +143,7 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
       <form.Field name="date" validators={{ onSubmit: ({ value }) => (isDay(value) ? undefined : "Escolha o dia.") }}>
         {(field) => (
           <DayField day={field.state.value} onDay={field.handleChange}>
-            <FormField field={field} label="Data" type="date" required />
+            <DateField field={field} label="Data" today={today} />
           </DayField>
         )}
       </form.Field>
