@@ -80,7 +80,7 @@ export function QuickEntryBar() {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
       className="sticky top-0 z-20 mx-auto max-w-5xl bg-background px-4 py-2 md:px-6">
-      <div className="flex items-center rounded-md border-2 border-foreground bg-card transition-shadow focus-within:shadow-[0_0_0_4px_var(--realce)]">
+      <div className="flex items-center rounded-md border-2 border-foreground bg-card transition-shadow focus-within:shadow-[inset_0_-4px_0_var(--realce)]">
         <label htmlFor={INPUT_ID} className="sr-only">
           Lançar numa frase: o que foi, o valor e, se quiser, o dia e um rótulo com #
         </label>

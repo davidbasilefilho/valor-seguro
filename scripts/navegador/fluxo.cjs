@@ -33,6 +33,9 @@ const add = async (p, t) => {
   }
   ok(true, "as telas de entrada têm volta para o início");
   await a.fill("#experimente", "padaria 12,50 ontem #cafés");
+  const exemplo = a.getByRole("region", { name: "Um mês de exemplo com o seu gasto" });
+  await exemplo.getByText("Padaria").waitFor();
+  ok(true, "o gasto escrito entra no mês de exemplo");
   await a.getByRole("button", { name: "Começar a usar" }).click();
   await a.waitForURL("**/painel");
   await row(a, "Padaria").first().waitFor();

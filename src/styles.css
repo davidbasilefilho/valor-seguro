@@ -49,6 +49,8 @@
   --entrada-marca: #0a8f62;
   --saida-marca: #0b4f63;
   --cedula: oklch(0.925 0.028 185);
+  --faixa: oklch(0.37 0.07 217);
+  --faixa-texto: oklch(0.98 0.008 175);
 
   --nota-arara: #c8304d;
   --nota-garoupa: #00859c;
@@ -82,6 +84,8 @@
   --entrada-marca: #2fa878;
   --saida-marca: #c9dde4;
   --cedula: oklch(0.262 0.036 212);
+  --faixa: oklch(0.33 0.055 215);
+  --faixa-texto: oklch(0.96 0.012 190);
 
   --nota-arara: #dc5570;
   --nota-garoupa: #12a0b8;
@@ -116,6 +120,8 @@
   --color-realce: var(--realce);
   --color-entrada: var(--entrada);
   --color-cedula: var(--cedula);
+  --color-faixa: var(--faixa);
+  --color-faixa-texto: var(--faixa-texto);
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
