@@ -26,3 +26,21 @@ export function parseMoney(text: string): number | null {
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
   return cents > 0 && cents <= LIMITS.cents ? cents : null;
 }
+
+/**
+ * O valor enquanto é digitado, com os pontos de milhar. `typed` é a tecla (nula ao colar). O ponto do teclado numérico
+ * vale como vírgula até um terceiro dígito mostrar que era de milhar: `1.500`.
+ */
+export function moneyAsTyped(text: string, typed: string | null, fromDot: boolean): string {
+  if (typed === null) {
+    const cents = parseMoney(text);
+    if (cents) return formatDecimal(cents);
+  }
+  const marked = typed === "." ? text.replace(/\.(?=\d{0,2}$)/, ",") : text;
+  const [before = "", ...rest] = marked.replace(/[^\d,]/g, "").split(",");
+  const fraction = rest.join("");
+  const thousand = fromDot && fraction.length === 3;
+  const whole = (thousand ? before + fraction : before).replace(/^0+(?=\d)/, "").slice(0, 9);
+  const dotted = whole.replace(/\B(?=(\d{3})+$)/g, ".");
+  return rest.length === 0 || thousand ? dotted : `${dotted || "0"},${fraction.slice(0, 2)}`;
+}

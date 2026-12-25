@@ -1,29 +1,28 @@
-import { IconCornerDownLeft } from "@tabler/icons-react";
+import { IconCornerDownLeft, IconForms } from "@tabler/icons-react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useSelector } from "@tanstack/react-store";
-import { Activity, useDeferredValue, useState } from "react";
+import { cn } from "cn";
+import { Activity, useState } from "react";
 
 import { Button } from "../components/ui/button";
+import { EntryField } from "../components/ui/entry-field";
+import { ToggleGroup } from "../components/ui/toggle-group";
 import { addTransaction } from "../data/actions";
 import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
-import { addDays } from "../domain/dates";
-import { frequentEntries, parseQuickEntry, tagCompletions } from "../domain/quick-entry";
+import { parseQuickEntry, tagCompletions } from "../domain/quick-entry";
 import type { Kind } from "../domain/types";
+import { EntryParts, type EntryPart } from "../ui/entry-parts";
 import { TagDot } from "../ui/tag-mark";
 import { draftOf } from "./draft";
-import { EntryPreview } from "./entry-preview";
-import { editTransaction, quickText } from "./stores";
-
-const INPUT_ID = "lancar";
+import { KINDS } from "./kinds";
+import { Repeats, useRepeats } from "./repeats";
+import { editTransaction, newTransaction, QUICK_ENTRY_ID, quickText } from "./stores";
 
 export function focusQuickEntry() {
-  const input = document.getElementById(INPUT_ID);
+  const input = document.getElementById(QUICK_ENTRY_ID);
   input?.focus();
   input?.scrollIntoView({ block: "nearest" });
 }
-
-const chip =
-  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border bg-card px-3 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function QuickEntryBar() {
   const space = useSpace();
@@ -35,6 +34,7 @@ export function QuickEntryBar() {
   const [missing, setMissing] = useState(false);
   const [focused, setFocused] = useState(false);
   useHotkey("N", focusQuickEntry);
+  useHotkey("Shift+N", () => newTransaction());
 
   const setText = (next: string) => {
     quickText.setState(() => next);
@@ -43,15 +43,10 @@ export function QuickEntryBar() {
   const parsed = parseQuickEntry(text, { today, tags, history });
   const entry = { ...parsed, kind: kind ?? parsed.kind };
   const completions = tagCompletions(text, tags);
-  const frequent = useDeferredValue(frequentEntries(history, addDays(today, -90)));
+  const repeats = useRepeats().length > 0;
   const writing = text.trim() !== "";
+  const open = writing || missing || (focused && repeats);
 
-  const open = writing || missing || (focused && frequent.length > 0);
-
-  const fill = (next: string) => {
-    setText(next);
-    focusQuickEntry();
-  };
   const clear = () => {
     setText("");
     setKind(null);
@@ -63,6 +58,10 @@ export function QuickEntryBar() {
       return;
     }
     addTransaction(space, draftOf(entry, tags));
+    clear();
+  };
+  const edit = (part: EntryPart) => {
+    editTransaction(null, { ...draftOf(entry, tags), title: entry.title }, part);
     clear();
   };
 
@@ -79,88 +78,71 @@ export function QuickEntryBar() {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
-      className="sticky top-0 z-20 mx-auto max-w-5xl bg-background px-4 py-2 md:px-6">
-      <div className="flex items-center rounded-md border-2 border-foreground bg-card transition-shadow focus-within:shadow-[inset_0_-4px_0_var(--realce)]">
-        <label htmlFor={INPUT_ID} className="sr-only">
-          Lançar numa frase: o que foi, o valor e, se quiser, o dia e um rótulo com #
-        </label>
-        <input
-          id={INPUT_ID}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="mercado 84,90 ontem #casa"
-          autoComplete="off"
-          autoCapitalize="none"
-          enterKeyHint="done"
-          maxLength={200}
-          aria-invalid={missing}
-          aria-describedby="lancar-ajuda"
-          className="h-13 min-w-0 flex-1 bg-transparent pl-4 text-lg outline-none placeholder:text-muted-foreground"
-        />
+      className="sticky top-0 z-20 mx-auto max-w-6xl bg-background px-4 py-2 [view-transition-name:barra] md:px-6">
+      <EntryField
+        id={QUICK_ENTRY_ID}
+        label="Anote um gasto ou uma entrada"
+        placeholder="ex.: almoço 32,50"
+        text={text}
+        entry={entry}
+        tags={tags}
+        onText={setText}
+        invalid={missing}
+        describedBy="lancar-ajuda">
         <Activity mode={writing ? "hidden" : "visible"}>
-          <kbd className="mr-4 hidden rounded-sm border px-1.5 py-0.5 font-sans text-xs text-muted-foreground md:block">
-            N
-          </kbd>
+          <Button type="button" variant="outline" aria-label="Preencher campos" onClick={() => newTransaction()}>
+            <IconForms aria-hidden className="size-5" />
+            <span className="hidden sm:inline">Preencher campos</span>
+          </Button>
         </Activity>
         <Activity mode={writing ? "visible" : "hidden"}>
-          <Button type="submit" className="mr-1.5 px-4">
+          <Button type="submit">
             Lançar
             <IconCornerDownLeft aria-hidden className="hidden md:block" />
           </Button>
         </Activity>
-      </div>
+      </EntryField>
       {/* Por cima da página: escrever não empurra o que está embaixo. */}
       <div
-        className={
-          open
-            ? "absolute inset-x-0 top-full border-b bg-background px-4 pb-3 shadow-[0_12px_16px_-12px_oklch(0.2_0.03_220/0.35)] md:rounded-b-lg md:border-x md:px-6"
-            : undefined
-        }>
-        <div id="lancar-ajuda" aria-live="polite">
-          <Activity mode={writing ? "visible" : "hidden"}>
-            <div className="flex items-center gap-3 px-1 pt-2.5">
-              <EntryPreview
-                entry={entry}
-                tags={tags}
-                onFlip={() => setKind(entry.kind === "income" ? "expense" : "income")}
-              />
+        className={cn(
+          "absolute inset-x-0 top-full grid gap-3 rounded-b-lg border-x border-b bg-background px-4 pt-1 pb-4 shadow-[0_16px_20px_-16px_oklch(0.2_0.03_220/0.4)] transition-[opacity,translate] duration-200 ease-(--suave) md:px-6",
+          open ? "" : "invisible -translate-y-1 opacity-0"
+        )}>
+        <Activity mode={completions.length > 0 ? "visible" : "hidden"}>
+          <div className="flex gap-2 overflow-x-auto p-1">
+            {completions.map(({ tag, text: next }) => (
               <Button
-                type="button"
-                variant="ghost"
+                key={tag.id}
+                variant="outline"
                 size="sm"
                 onClick={() => {
-                  editTransaction(null, draftOf(entry, tags));
-                  clear();
+                  setText(next);
+                  focusQuickEntry();
                 }}>
-                Mais detalhes
-              </Button>
-            </div>
-          </Activity>
-          <Activity mode={missing ? "visible" : "hidden"}>
-            <p className="px-1 pt-2 text-sm font-medium text-destructive">
-              Falta o valor. Escreva como em “padaria 12,50”.
-            </p>
-          </Activity>
-        </div>
-        <Activity mode={completions.length > 0 ? "visible" : "hidden"}>
-          <div className="flex gap-2 overflow-x-auto px-1 pt-2.5 pb-1">
-            {completions.map(({ tag, text: next }) => (
-              <button key={tag.id} type="button" className={chip} onClick={() => fill(next)}>
                 <TagDot color={tag.color} />
                 {tag.name}
-              </button>
+              </Button>
             ))}
           </div>
         </Activity>
-        <Activity mode={focused && !writing && frequent.length > 0 ? "visible" : "hidden"}>
-          <div className="flex items-center gap-2 overflow-x-auto px-1 pt-2.5 pb-1">
-            <span className="shrink-0 text-sm text-muted-foreground">Repetir:</span>
-            {frequent.map((example) => (
-              <button key={example} type="button" className={chip} onClick={() => fill(example)}>
-                {example}
-              </button>
-            ))}
+        <div id="lancar-ajuda" aria-live="polite" className="empty:hidden">
+          <Activity mode={missing ? "visible" : "hidden"}>
+            <p className="text-sm font-medium text-destructive">
+              Falta o valor. Escreva como em “{entry.title || "Padaria"} 12,50”.
+            </p>
+          </Activity>
+        </div>
+        <Activity mode={writing ? "visible" : "hidden"}>
+          <div className="grid gap-3">
+            <EntryParts entry={entry} tags={tags} onEdit={edit} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <ToggleGroup label="Tipo" value={entry.kind} options={KINDS} onChange={setKind} />
+              <p className="text-sm text-muted-foreground">Toque numa parte para corrigir.</p>
+            </div>
           </div>
+        </Activity>
+        <Activity mode={!writing && repeats ? "visible" : "hidden"}>
+          <Repeats />
         </Activity>
       </div>
     </form>

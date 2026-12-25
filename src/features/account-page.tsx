@@ -6,13 +6,13 @@ import { Activity, useState, useTransition } from "react";
 
 import { Button, buttonClass } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
+import { ToggleGroup } from "../components/ui/toggle-group";
 import { countUnsent, deleteAccount, eraseGuest, signOut } from "../data/account";
 import { AuthError } from "../data/auth";
 import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { sessionStore } from "../data/session";
 import { setTheme, themeStore } from "../data/theme";
 import { toCsv } from "../domain/export";
-import { Choice } from "../ui/choice";
 import { FormField } from "../ui/form-field";
 import { PageTitle } from "../ui/section";
 import { toasts } from "../ui/toasts";
@@ -52,17 +52,17 @@ export function AccountPage() {
           title="Guarde seus dados numa conta"
           text="O que já está aqui vai junto, e você pode usar em outros aparelhos.">
           <div className="flex gap-2">
-            <Link to="/entrar" className={buttonClass({ variant: "outline", className: "px-4" })}>
+            <Link to="/entrar" className={buttonClass({ variant: "outline" })}>
               Já tenho conta
             </Link>
-            <Link to="/criar-conta" className={buttonClass({ className: "px-4" })}>
+            <Link to="/criar-conta" className={buttonClass({})}>
               Criar conta
             </Link>
           </div>
         </Row>
       </Activity>
       <Row title="Aparência" text="Claro, escuro ou igual ao aparelho.">
-        <Choice label="Aparência" value={theme} options={THEMES} onChange={setTheme} />
+        <ToggleGroup label="Aparência" value={theme} options={THEMES} onChange={setTheme} />
       </Row>
       <ExportRow />
       {guest ? <EraseRow /> : <SignOutRow />}
@@ -87,7 +87,7 @@ function ExportRow() {
     <Row
       title="Levar seus dados"
       text="Uma planilha com todos os lançamentos, que abre no Excel e no Google Planilhas.">
-      <Button variant="outline" className="px-4" onClick={download} disabled={transactions.length === 0}>
+      <Button variant="outline" onClick={download} disabled={transactions.length === 0}>
         <IconDownload aria-hidden />
         Baixar planilha
       </Button>
@@ -123,7 +123,7 @@ function SignOutRow() {
   };
   return (
     <Row title="Sair" text="Os dados da conta são apagados deste aparelho e voltam quando você entrar.">
-      <Button variant="outline" className="px-4" onClick={() => void ask()} disabled={leaving}>
+      <Button variant="outline" onClick={() => void ask()} disabled={leaving}>
         <IconLogout aria-hidden />
         Sair
       </Button>
@@ -137,12 +137,10 @@ function SignOutRow() {
             nada.
           </DialogDescription>
           <div className="flex justify-end gap-2">
-            <Button variant="destructive" className="px-4" onClick={go} disabled={leaving}>
+            <Button variant="destructive" onClick={go} disabled={leaving}>
               Sair e perder
             </Button>
-            <Button className="px-4" onClick={() => setAsking(false)}>
-              Esperar
-            </Button>
+            <Button onClick={() => setAsking(false)}>Esperar</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -154,7 +152,7 @@ function EraseRow() {
   const [asking, setAsking] = useState(false);
   return (
     <Row title="Apagar tudo" text="Remove todos os lançamentos, orçamentos e rótulos deste aparelho.">
-      <Button variant="destructive" className="px-4" onClick={() => setAsking(true)}>
+      <Button variant="destructive" onClick={() => setAsking(true)}>
         Apagar tudo
       </Button>
       <Dialog open={asking} onOpenChange={setAsking}>
@@ -162,10 +160,10 @@ function EraseRow() {
           <DialogTitle>Apagar tudo deste aparelho?</DialogTitle>
           <DialogDescription>Sem uma conta não existe outra cópia. Não dá para desfazer.</DialogDescription>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" className="px-4" onClick={() => setAsking(false)}>
+            <Button variant="outline" onClick={() => setAsking(false)}>
               Cancelar
             </Button>
-            <Button variant="destructive" className="px-4" onClick={() => void eraseGuest().then(leave, failed)}>
+            <Button variant="destructive" onClick={() => void eraseGuest().then(leave, failed)}>
               Apagar tudo
             </Button>
           </div>
@@ -190,7 +188,7 @@ function DeleteRow() {
   });
   return (
     <Row title="Excluir a conta" text="Apaga a conta e todos os dados dela, aqui e no servidor.">
-      <Button variant="destructive" className="px-4" onClick={() => setAsking(true)}>
+      <Button variant="destructive" onClick={() => setAsking(true)}>
         Excluir a conta
       </Button>
       <Dialog open={asking} onOpenChange={setAsking}>
@@ -212,12 +210,12 @@ function DeleteRow() {
               {(field) => <FormField field={field} label="Sua senha" type="password" autoComplete="current-password" />}
             </form.Field>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" className="px-4" onClick={() => setAsking(false)}>
+              <Button variant="outline" onClick={() => setAsking(false)}>
                 Cancelar
               </Button>
               <form.Subscribe selector={(state) => state.isSubmitting}>
                 {(busy) => (
-                  <Button type="submit" variant="destructive" className="px-4" disabled={busy}>
+                  <Button type="submit" variant="destructive" disabled={busy}>
                     {busy ? "Excluindo…" : "Excluir a conta"}
                   </Button>
                 )}

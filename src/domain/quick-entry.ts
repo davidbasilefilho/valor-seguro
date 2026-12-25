@@ -3,6 +3,9 @@ import { formatDecimal, parseMoney } from "./money";
 import { normalize } from "./text";
 import type { Kind, Tag, Transaction } from "./types";
 
+/** Um trecho da frase que virou alguma coisa. Os índices são os da frase como a pessoa escreveu. */
+export type Part = { type: "amount" | "date" | "tag"; start: number; end: number; tagId?: string };
+
 export type QuickEntry = {
   title: string;
   amountCents: number | null;
@@ -14,6 +17,8 @@ export type QuickEntry = {
   newTags: string[];
   /** Os rótulos vieram do histórico, e não do texto. */
   learned: boolean;
+  /** Em ordem, o que foi reconhecido, para o campo destacar. */
+  parts: Part[];
 };
 
 type Context = {
@@ -96,20 +101,28 @@ const tagKey = (name: string) => normalize(name.replaceAll("_", " "));
 /** Lê um lançamento escrito numa frase: "mercado 84,90 ontem #casa". O que não é valor, data nem rótulo vira o título. */
 export function parseQuickEntry(input: string, { today, tags, history }: Context): QuickEntry {
   let text = ` ${input} `;
+  const parts: Part[] = [];
+  // Cada trecho lido vira espaços do mesmo tamanho, para os índices continuarem valendo.
+  const take = (type: Part["type"], index: number, found: string, tagId?: string) => {
+    const start = index + found.length - found.trimStart().length;
+    const end = index + found.replace(/[,;.!\s]+$/, "").length;
+    parts.push({ type, start: start - 1, end: end - 1, tagId });
+    text = text.slice(0, index) + " ".repeat(found.length) + text.slice(index + found.length);
+  };
   const tagIds: string[] = [];
   const newTags: string[] = [];
-  text = text.replace(/(?<=\s)#(\S+)/gu, (all, written: string) => {
+  for (const { 1: written = "", index } of text.matchAll(/(?<=\s)#(\S+)/gu)) {
     // Um rótulo que existe pode ter símbolos no nome, como "Água/Luz"; um novo vai só até o primeiro símbolo.
     const whole = tagKey(written.replace(/[,;.!]+$/, ""));
     const tag = tags.find((item) => tagKey(item.name) === whole);
     const name = tag ? written : /^[\p{L}\p{N}_-]+/u.exec(written)?.[0];
-    if (!name) return all;
+    if (!name) continue;
     const known = tag ?? tags.find((item) => tagKey(item.name) === tagKey(name));
     if (known) {
       if (!tagIds.includes(known.id)) tagIds.push(known.id);
     } else if (!newTags.some((item) => tagKey(item) === tagKey(name))) newTags.push(name.replaceAll("_", " "));
-    return ` ${written.slice(name.length)} `;
-  });
+    take("tag", index, `#${name}`, known?.id);
+  }
 
   let date = today;
   for (const [pattern, read] of DATE_RULES) {
@@ -117,15 +130,12 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
     const day = match && read(match, today);
     if (!match || !day) continue;
     date = day;
-    text = `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
+    take("date", match.index, match[0]);
     break;
   }
 
   const amount = findAmount(text);
-  if (amount) {
-    const { match } = amount;
-    text = `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
-  }
+  if (amount) take("amount", amount.match.index, amount.match[0]);
 
   const raw = text
     .replace(/(?<=\s)[,;.!]+(?=\s)/g, "")
@@ -153,11 +163,25 @@ export function parseQuickEntry(input: string, { today, tags, history }: Context
     tagIds: learned ? previous!.tagIds.filter((id) => known.has(id)) : tagIds,
     newTags,
     learned,
+    parts: parts.toSorted((a, b) => a.start - b.start),
   };
 }
 
-/** Os lançamentos que mais se repetem, com o último valor, prontos para preencher a frase. */
-export function frequentEntries(history: readonly Transaction[], since: string, limit = 4): string[] {
+/**
+ * Como o valor recém-escrito fica em dinheiro: `84,90` vira `R$ 84,90`. Um número redondo pode ser quantidade ("10 pães
+ * 8,50"), então ele espera um dia ou um rótulo vir depois.
+ */
+export function moneyInPlace(input: string, { parts, amountCents }: QuickEntry) {
+  const amount = parts.find(({ type }) => type === "amount");
+  if (!amount || !amountCents) return null;
+  const written = input.slice(amount.start, amount.end);
+  const settled = /[.,]\d{2}$/.test(written) || parts.some(({ start }) => start > amount.start);
+  if (!settled || !/^\d[\d.,]*$/.test(written)) return null;
+  return { ...amount, text: `R$ ${formatDecimal(amountCents)}` };
+}
+
+/** Os lançamentos que mais se repetem, cada um como foi da última vez. */
+export function frequentEntries(history: readonly Transaction[], since: string, limit = 4): Transaction[] {
   const groups = new Map<string, { latest: Transaction; count: number }>();
   for (const item of history) {
     if (item.date < since) break;
@@ -170,7 +194,7 @@ export function frequentEntries(history: readonly Transaction[], since: string, 
     .filter(({ count }) => count > 1)
     .toSorted((a, b) => b.count - a.count)
     .slice(0, limit)
-    .map(({ latest }) => `${latest.title} ${formatDecimal(latest.amountCents)}`);
+    .map(({ latest }) => latest);
 }
 
 const TAG_AT_END = /(?<=^|\s)#(\S*)$/u;

@@ -8,9 +8,7 @@ export function Failure() {
       <PageTitle title="Esta tela falhou">
         Seus lançamentos continuam guardados. Abrir de novo costuma resolver.
       </PageTitle>
-      <Button className="px-4" onClick={() => location.assign("/painel")}>
-        Abrir o painel
-      </Button>
+      <Button onClick={() => location.assign("/painel")}>Abrir o painel</Button>
     </div>
   );
 }

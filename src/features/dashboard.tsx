@@ -1,25 +1,37 @@
 import { Link } from "@tanstack/react-router";
-import { Activity, lazy, Suspense } from "react";
+import { cn } from "cn";
+import { Activity, lazy, Suspense, useDeferredValue, ViewTransition } from "react";
 
+import { buttonClass } from "../components/ui/button";
+import { Collapsible } from "../components/ui/collapsible";
+import { itemClass } from "../components/ui/item";
+import { Table } from "../components/ui/table";
 import { useBudgets, useTags, useToday, useTransactions } from "../data/hooks";
 import { budgetStatus } from "../domain/budgets";
 import { colorVar } from "../domain/colors";
 import { addMonths, formatMonth, formatMonthName, monthOf, monthRange } from "../domain/dates";
 import { formatMoney, formatMoneyRound } from "../domain/money";
-import { cumulativeSpend, inMonth, monthlyTotals, spendByTag, totalsOf, type TagSpend } from "../domain/summary";
+import {
+  cumulativeSpend,
+  dailySpend,
+  inMonth,
+  monthlyTotals,
+  spendByTag,
+  totalsOf,
+  type TagSpend,
+} from "../domain/summary";
+import { Bar } from "../ui/bar";
 import { Section } from "../ui/section";
 import { BudgetMeter } from "./budget-meter";
 import { MonthNote } from "./month-note";
-import { focusQuickEntry } from "./quick-entry-bar";
-import { quickText } from "./stores";
 import { TransactionRow } from "./transaction-row";
+import { Welcome } from "./welcome";
 
 // Os gráficos vêm num pedaço à parte: os números do mês não esperam por eles.
 const PaceChart = lazy(() => import("../ui/charts").then((module) => ({ default: module.PaceChart })));
 const MonthsChart = lazy(() => import("../ui/charts").then((module) => ({ default: module.MonthsChart })));
 
-const more =
-  "rounded-md text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
+const more = buttonClass({ variant: "link", size: "inline", className: "min-h-11 text-sm md:min-h-0" });
 const chartSpace = <div className="h-55" />;
 
 export function Dashboard({ month: asked }: { month: string | undefined }) {
@@ -28,69 +40,47 @@ export function Dashboard({ month: asked }: { month: string | undefined }) {
   const today = useToday();
   const currentMonth = monthOf(today);
   const month = asked && asked < currentMonth ? asked : currentMonth;
-  const own = inMonth(transactions, month);
+  // Adiado para o React animar a chegada e a saída das linhas.
+  const own = useDeferredValue(inMonth(transactions, month));
   const spend = spendByTag(own, tags);
+  if (transactions.length === 0) return <Welcome />;
   return (
     <div className="grid gap-10">
-      <MonthNote month={month} currentMonth={currentMonth} totals={totalsOf(own)} spend={spend} />
-      {transactions.length === 0 ? (
-        <FirstSteps />
-      ) : (
-        <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
-          <Pace month={month} today={today} />
-          <SpendByTag spend={spend} month={month} />
-          <Months month={month} />
-          <Budgets />
-          <Section
-            title="Últimos lançamentos"
-            className="md:col-span-2"
-            aside={
-              <Link to="/lancamentos" search={{ mes: month }} className={more}>
-                Ver todos de {formatMonthName(month)}
-              </Link>
-            }>
-            <ul className="-mx-2">
-              {own.slice(0, 6).map((item) => (
-                <li key={item.id}>
+      <MonthNote
+        key={month}
+        month={month}
+        currentMonth={currentMonth}
+        totals={totalsOf(own)}
+        days={dailySpend(own, month)}
+      />
+      <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+        <Pace month={month} today={today} />
+        <SpendByTag spend={spend} month={month} />
+        <Months month={month} />
+        <Budgets />
+        <Section
+          title="Últimos lançamentos"
+          className="md:col-span-2"
+          aside={
+            <Link to="/lancamentos" search={{ mes: month }} className={more}>
+              Ver todos de {formatMonthName(month)}
+            </Link>
+          }>
+          <ul className="-mx-3">
+            {own.slice(0, 6).map((item) => (
+              <ViewTransition key={item.id}>
+                <li>
                   <TransactionRow item={item} tags={tags} showDay />
                 </li>
-              ))}
-            </ul>
-            <Activity mode={own.length === 0 ? "visible" : "hidden"}>
-              <p className="text-muted-foreground">Nada lançado em {formatMonth(month)}.</p>
-            </Activity>
-          </Section>
-        </div>
-      )}
+              </ViewTransition>
+            ))}
+          </ul>
+          <Activity mode={own.length === 0 ? "visible" : "hidden"}>
+            <p className="text-muted-foreground">Nada lançado em {formatMonth(month)}.</p>
+          </Activity>
+        </Section>
+      </div>
     </div>
-  );
-}
-
-const EXAMPLES = ["mercado 84,90 #mercado", "ônibus 5,20 ontem #transporte", "salário 4.200 dia 5 #salário"];
-
-function FirstSteps() {
-  return (
-    <Section title="Comece por um gasto de hoje">
-      <p className="max-w-prose text-muted-foreground">
-        Escreva como você contaria para alguém: o que foi, quanto custou e, se quiser, o dia e um rótulo. Toque num
-        exemplo para ver como fica.
-      </p>
-      <ul className="mt-4 flex flex-wrap gap-2">
-        {EXAMPLES.map((example) => (
-          <li key={example}>
-            <button
-              type="button"
-              onClick={() => {
-                quickText.setState(() => example);
-                focusQuickEntry();
-              }}
-              className="h-11 rounded-md border bg-card px-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
-              {example}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }
 
@@ -141,15 +131,15 @@ function SpendByTag({ spend, month }: { spend: readonly TagSpend[]; month: strin
   return (
     <Section title="Para onde foi">
       <Activity mode={total === 0 ? "visible" : "hidden"}>
-        <p className="text-muted-foreground">Nenhuma saída em {formatMonth(month)}.</p>
+        <p className="text-muted-foreground">Nenhum gasto em {formatMonth(month)}.</p>
       </Activity>
-      <ul className="-mx-2 grid gap-1">
+      <ul className="-mx-3 grid gap-1">
         {shown.map(({ tag, cents }) => (
           <li key={tag?.id ?? "sem"}>
             <Link
               to="/lancamentos"
               search={{ mes: month, rotulo: tag?.id ?? "sem", tipo: "expense" }}
-              className="grid gap-1.5 rounded-md px-2 py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+              className={cn(itemClass, "grid gap-1.5")}>
               <span className="flex items-baseline justify-between gap-4">
                 <span className="truncate">{tag?.name ?? "Sem rótulo"}</span>
                 <span className="valores">
@@ -157,11 +147,7 @@ function SpendByTag({ spend, month }: { spend: readonly TagSpend[]; month: strin
                   <span className="font-semibold">{formatMoney(cents)}</span>
                 </span>
               </span>
-              <span
-                aria-hidden
-                className="h-2 min-w-1 rounded-r-sm"
-                style={{ width: `${(cents / largest) * 100}%`, background: tag ? colorVar(tag.color) : "var(--input)" }}
-              />
+              <Bar share={cents / largest} color={tag ? colorVar(tag.color) : "var(--input)"} />
             </Link>
           </li>
         ))}
@@ -182,39 +168,24 @@ function Months({ month }: { month: string }) {
       </Suspense>
       <ul className="mt-2 flex gap-5 text-sm text-muted-foreground">
         <li className="flex items-center gap-2">
-          <span aria-hidden className="size-2.5 rounded-xs bg-(--entrada-marca)" />
+          <span aria-hidden className="size-2.5 rounded-full bg-(--entrada-marca)" />
           Entrou
         </li>
         <li className="flex items-center gap-2">
-          <span aria-hidden className="size-2.5 rounded-xs bg-(--saida-marca)" />
+          <span aria-hidden className="size-2.5 rounded-full bg-(--saida-marca)" />
           Saiu
         </li>
       </ul>
-      <details className="mt-3 text-sm">
-        <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-          Ver os valores
-        </summary>
-        <table className="mt-2 w-full valores">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-1 font-normal">Mês</th>
-              <th className="py-1 text-right font-normal">Entrou</th>
-              <th className="py-1 text-right font-normal">Saiu</th>
-            </tr>
-          </thead>
-          <tbody>
-            {months.map((item) => (
-              <tr key={item.month} className="border-t">
-                <th scope="row" className="py-1.5 text-left font-normal">
-                  {formatMonth(item.month)}
-                </th>
-                <td className="text-right">{formatMoney(item.incomeCents)}</td>
-                <td className="text-right">{formatMoney(item.expenseCents)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+      <Collapsible title="Ver os valores" className="mt-2">
+        <Table
+          head={["Mês", "Entrou", "Saiu"]}
+          rows={months.map((item) => [
+            formatMonth(item.month),
+            formatMoney(item.incomeCents),
+            formatMoney(item.expenseCents),
+          ])}
+        />
+      </Collapsible>
     </Section>
   );
 }

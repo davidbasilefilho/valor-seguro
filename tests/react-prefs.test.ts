@@ -67,3 +67,9 @@ test("compiler lint rules are enabled", () => {
   expect(config.plugins).toContain("react");
   expect(config.categories.correctness).toBe("error");
 });
+
+test("controle só nasce em src/components/ui, com os três cantos do tema", () => {
+  const outside = scan([/<(button|select|input|textarea|details|table|label)\b/, /@base-ui/]);
+  expect(outside.filter((hit) => !hit.startsWith("src/components/ui/"))).toEqual([]);
+  expect(scan([/\brounded(-[a-z]{1,2})?-(xs|xl|\dxl|\[)/])).toEqual([]);
+});

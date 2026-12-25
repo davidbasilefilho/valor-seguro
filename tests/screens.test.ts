@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { changesToAdopt } from "../src/data/adopt";
 import { filterTransactions, ledgerRows } from "../src/domain/filter";
 import { frequentEntries, tagCompletions } from "../src/domain/quick-entry";
-import { sealOf } from "../src/domain/seal";
 import type { Tag, Transaction } from "../src/domain/types";
 
 const tags: Tag[] = [
@@ -67,7 +66,7 @@ test("sugere repetir só o que se repetiu, com o valor mais recente", () => {
     tx({ title: "onibus", amountCents: 440, date: "2026-12-20" }),
     tx({ title: "Padaria", date: "2026-01-02" }),
   ];
-  expect(frequentEntries(history, "2026-10-01")).toEqual(["Ônibus 5,20"]);
+  expect(frequentEntries(history, "2026-10-01")).toMatchObject([{ title: "Ônibus", amountCents: 520 }]);
 });
 
 test("completa o rótulo que está sendo escrito", () => {
@@ -76,16 +75,6 @@ test("completa o rótulo que está sendo escrito", () => {
     "bônus 50 #Salário_extra ",
   ]);
   expect(tagCompletions("bônus 50 #sa ", tags)).toEqual([]);
-});
-
-test("o selo divide os anéis entre os quatro rótulos que mais pesaram", () => {
-  const spend = [600, 200, 100, 50, 50].map((cents, index) => ({ tag: tags[index % 3], cents }) as never);
-  const { rings, petals } = sealOf(spend, 3);
-  expect(rings).toHaveLength(4);
-  expect(rings.reduce((sum, ring) => sum + ring.share, 0)).toBeCloseTo(1);
-  expect(rings[0]!.share).toBeGreaterThan(rings[1]!.share);
-  expect(petals).toBe(12);
-  expect(sealOf([], 0).rings).toEqual([{ color: "--primary", share: 1 }]);
 });
 
 describe("dados de quem usava sem conta", () => {

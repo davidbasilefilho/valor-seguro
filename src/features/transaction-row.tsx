@@ -1,3 +1,4 @@
+import { Item } from "../components/ui/item";
 import { formatDayShort } from "../domain/dates";
 import { formatMoney } from "../domain/money";
 import type { Tag, Transaction } from "../domain/types";
@@ -18,10 +19,8 @@ export function TransactionRow({
   const income = item.kind === "income";
   const { id, title, notes, kind, amountCents, date, tagIds } = item;
   return (
-    <button
-      type="button"
-      onClick={() => editTransaction(id, { title, notes, kind, amountCents, date, tagIds: [...tagIds], newTags: [] })}
-      className="flex min-h-14 w-full items-center gap-4 rounded-md px-2 py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+    <Item
+      onClick={() => editTransaction(id, { title, notes, kind, amountCents, date, tagIds: [...tagIds], newTags: [] })}>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{title}</span>
         <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground empty:hidden">
@@ -32,10 +31,10 @@ export function TransactionRow({
         </span>
       </span>
       <span className={income ? "font-semibold text-entrada valores" : "font-semibold valores"}>
-        <span className="sr-only">{income ? "Entrada de " : "Saída de "}</span>
+        <span className="sr-only">{income ? "Entrada de " : "Gasto de "}</span>
         {income ? "+" : ""}
         {formatMoney(amountCents)}
       </span>
-    </button>
+    </Item>
   );
 }

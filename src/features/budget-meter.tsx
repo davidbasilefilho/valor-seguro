@@ -6,6 +6,7 @@ import type { BudgetStatus } from "../domain/budgets";
 import { formatDayShort } from "../domain/dates";
 import { formatMoney, formatMoneyRound } from "../domain/money";
 import type { Budget } from "../domain/types";
+import { Bar } from "../ui/bar";
 
 function message({ state, leftCents, perDayCents, end }: BudgetStatus) {
   if (state === "over") return `Passou ${formatMoney(-leftCents)} do limite`;
@@ -36,11 +37,8 @@ export function BudgetMeter({ budget, status }: { budget: Budget; status: Budget
         aria-valuemax={100}
         aria-valuenow={Math.min(100, Math.round(used * 100))}
         aria-valuetext={`${Math.round(used * 100)}% do limite`}
-        className="relative mt-2 h-2.5 rounded-sm bg-muted">
-        <span
-          className={cn("absolute inset-y-0 left-0 rounded-sm", state === "over" ? "bg-destructive" : "bg-primary")}
-          style={{ width: `${Math.min(100, used * 100)}%` }}
-        />
+        className="relative mt-2 h-2.5">
+        <Bar share={used} color={state === "over" ? "var(--destructive)" : "var(--primary)"} className="h-full" />
         <Activity mode={state === "ended" ? "hidden" : "visible"}>
           <span
             title="Hoje"

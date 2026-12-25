@@ -67,3 +67,11 @@ export function cumulativeSpend(transactions: readonly Transaction[], month: str
 /** Do mais novo para o mais antigo; no mesmo dia, o lançado por último primeiro. */
 export const byNewest = (a: Transaction, b: Transaction) =>
   a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1;
+
+/** Quanto saiu em cada dia do mês, do dia 1 ao último. */
+export function dailySpend(transactions: readonly Transaction[], month: string): number[] {
+  const days = Array.from({ length: Number(monthRange(month).end.slice(8)) }, () => 0);
+  for (const { kind, date, amountCents } of inMonth(transactions, month))
+    if (kind === "expense") days[Number(date.slice(8)) - 1]! += amountCents;
+  return days;
+}

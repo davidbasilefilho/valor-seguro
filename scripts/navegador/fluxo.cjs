@@ -36,7 +36,7 @@ const add = async (p, t) => {
   const exemplo = a.getByRole("region", { name: "Um mês de exemplo com o seu gasto" });
   await exemplo.getByText("Padaria").waitFor();
   ok(true, "o gasto escrito entra no mês de exemplo");
-  await a.getByRole("button", { name: "Começar a usar" }).click();
+  await a.getByRole("button", { name: "Começar a usar" }).first().click();
   await a.waitForURL("**/painel");
   await row(a, "Padaria").first().waitFor();
   ok(true, "visitante começa com a frase que escreveu");
@@ -50,9 +50,25 @@ const add = async (p, t) => {
   await add(a, "cinema");
   ok(await a.getByText("Falta o valor. Escreva").isVisible(), "avisa que falta o valor");
   await a.fill("#lancar", "");
+  await a.focus("#lancar");
+  await a.keyboard.type("feira 38,50 ");
+  await a.keyboard.type("ontem ");
+  await a.waitForFunction(() => document.querySelector("#lancar").value === "feira R$ 38,50 ontem ");
+  ok(true, "o valor vira dinheiro enquanto a pessoa escreve");
+  ok((await a.locator("form .trecho").allInnerTexts()).join("|") === "R$ 38,50|ontem", "valor e dia ficam destacados");
+  await a.keyboard.press("ControlOrMeta+z");
+  ok((await a.inputValue("#lancar")).startsWith("feira"), "desfazer do navegador continua valendo");
+  await a.fill("#lancar", "");
   await a.keyboard.press("Tab");
+  await a.getByRole("button", { name: "Preencher campos" }).click();
+  await a.getByLabel("Valor", { exact: true }).pressSequentially("1200");
+  await a.getByRole("button", { name: "Entrada" }).click();
+  await a.getByLabel("O que foi").fill("Freela");
+  await a.getByRole("dialog").getByRole("button", { name: "Lançar", exact: true }).click();
+  await row(a, "Freela.*1.200,00").waitFor();
+  ok(true, "lança uma entrada pelo formulário");
   await a.goto(B + "/orcamentos");
-  await a.getByRole("button", { name: "Novo orçamento" }).click();
+  await a.getByRole("button", { name: "Criar um orçamento" }).click();
   await a.getByLabel("Nome", { exact: true }).fill("Mercado do mês");
   await a.getByLabel("Limite").fill("abc");
   await a.getByRole("button", { name: "Criar orçamento" }).click();
@@ -100,7 +116,7 @@ const add = async (p, t) => {
   await row(b, "Livro").waitFor();
   ok(true, `aparece no outro aparelho em ${Date.now() - s} ms`);
   await row(b, "Livro").click();
-  await b.getByLabel("Valor (R$)").fill("55,00");
+  await b.getByLabel("Valor", { exact: true }).fill("55,00");
   await b.getByRole("button", { name: "Salvar" }).click();
   await row(a, "Livro.*55,00").waitFor();
   ok(true, "edição volta para o primeiro");
@@ -126,7 +142,7 @@ const add = async (p, t) => {
   const r = await a.evaluate(() => ({
     t: Math.round(window.__t),
     first: (window.__seen[0] || "").slice(0, 60).replace(/\n/g, " | "),
-    emptySeen: window.__seen.some((x) => /Comece por um gasto/.test(x)),
+    emptySeen: window.__seen.some((x) => /Vamos ver para onde/.test(x)),
   }));
   ok(!r.emptySeen, `recarrega sem rede com os dados em ${r.t} ms, sem tela vazia; primeiro texto: ${r.first}`);
   await add(a, "táxi 23,40 #transporte");
@@ -182,7 +198,7 @@ const add = async (p, t) => {
   await a.waitForURL("**/painel");
   await a.getByText("Em dia").waitFor();
   ok(
-    !(await row(a, "Livro").count()) && (await a.getByText("Comece por um gasto").isVisible()),
+    !(await row(a, "Livro").count()) && (await a.getByText("Vamos ver para onde").isVisible()),
     "outra conta não vê nada da primeira"
   );
   await cb.clearCookies();

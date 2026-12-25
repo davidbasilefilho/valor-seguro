@@ -1,0 +1,79 @@
+import { cn } from "cn";
+
+import { Item } from "../components/ui/item";
+import { formatDay } from "../domain/dates";
+import { formatMoney } from "../domain/money";
+import type { QuickEntry } from "../domain/quick-entry";
+import type { Tag } from "../domain/types";
+import { TagDot, TagName } from "./tag-mark";
+
+export type EntryPart = "title" | "amount" | "date" | "tags";
+
+/** O que a frase virou, cada parte com o seu nome. Com `onEdit`, tocar numa parte abre o formulário nela. */
+export function EntryParts({
+  entry,
+  tags,
+  onEdit,
+  className,
+}: {
+  entry: QuickEntry;
+  tags: readonly Tag[];
+  onEdit?: (part: EntryPart) => void;
+  className?: string;
+}) {
+  const own = tags.filter((tag) => entry.tagIds.includes(tag.id));
+  const none = (text: string) => <span className="font-normal text-muted-foreground">{text}</span>;
+  const parts: readonly { part: EntryPart; label: string; value: React.ReactNode }[] = [
+    { part: "title", label: "O que foi", value: entry.title || none("Sem nome") },
+    {
+      part: "amount",
+      label: entry.kind === "income" ? "Você recebeu" : "Você gastou",
+      value: entry.amountCents === null ? none("Falta o valor") : formatMoney(entry.amountCents),
+    },
+    { part: "date", label: "Dia", value: formatDay(entry.date) },
+    {
+      part: "tags",
+      label: "Rótulo",
+      value:
+        own.length + entry.newTags.length === 0 ? (
+          none("Nenhum")
+        ) : (
+          <span className="flex gap-3">
+            {own.map((tag) => (
+              <TagName key={tag.id} tag={tag} />
+            ))}
+            {entry.newTags.map((name) => (
+              <span key={name} className="inline-flex items-center gap-1.5">
+                <TagDot color="lobo" />
+                {name}
+              </span>
+            ))}
+          </span>
+        ),
+    },
+  ];
+  return (
+    <ul className={cn("grid grid-cols-2 gap-2 md:grid-cols-4", className)}>
+      {parts.map(({ part, label, value }) => {
+        const content = (
+          <>
+            <span className="text-sm text-muted-foreground">{label}</span>
+            <span className="line-clamp-2 max-w-full font-semibold break-words valores">{value}</span>
+          </>
+        );
+        const box = "flex min-h-14 min-w-0 flex-col items-start justify-center gap-0 rounded-md px-3 py-1.5";
+        return (
+          <li key={part} className="min-w-0">
+            {onEdit ? (
+              <Item className={cn(box, "border border-input")} onClick={() => onEdit(part)}>
+                {content}
+              </Item>
+            ) : (
+              <div className={cn(box, "bg-muted")}>{content}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

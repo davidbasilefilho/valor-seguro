@@ -1,29 +1,30 @@
-import { IconSearch } from "@tabler/icons-react";
+import { IconReceipt, IconSearch } from "@tabler/icons-react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { Activity, useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
+import { ToggleGroup } from "../components/ui/toggle-group";
 import { useTags, useToday, useTransactions } from "../data/hooks";
 import { formatDay, formatMonth, monthOf } from "../domain/dates";
 import { filterTransactions, ledgerRows, type Filters } from "../domain/filter";
 import { formatMoney } from "../domain/money";
 import { totalsOf } from "../domain/summary";
 import type { Tag, Transaction } from "../domain/types";
-import { Choice } from "../ui/choice";
+import { EmptyState } from "../ui/empty-state";
 import { PageTitle } from "../ui/section";
-import { focusQuickEntry } from "./quick-entry-bar";
+import { TagDot } from "../ui/tag-mark";
+import { newTransaction } from "./stores";
 import { TransactionRow } from "./transaction-row";
 
 const KINDS = [
   { value: "all", label: "Tudo" },
-  { value: "expense", label: "Saídas" },
+  { value: "expense", label: "Gastos" },
   { value: "income", label: "Entradas" },
 ] as const;
 
-const select =
-  "h-11 min-w-0 rounded-md border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 const SEARCH_ID = "buscar";
 
 export function Ledger({ filters, onChange }: { filters: Filters; onChange: (next: Filters) => void }) {
@@ -41,91 +42,108 @@ export function Ledger({ filters, onChange }: { filters: Filters; onChange: (nex
   ]
     .toSorted()
     .toReversed();
-  const filtered = Boolean(search || filters.tipo || filters.rotulo || filters.mes);
+  const empty = transactions.length === 0;
+  const filtered = !empty && Boolean(search || filters.tipo || filters.rotulo || filters.mes);
 
   return (
     <>
       <PageTitle title="Lançamentos" />
-      <search className="grid gap-3 md:grid-cols-[1fr_auto_auto_auto]">
-        <div className="relative">
-          <IconSearch
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+      <Activity mode={empty ? "hidden" : "visible"}>
+        <search className="grid gap-3 md:grid-cols-[1fr_auto_11rem_12rem]">
+          <div className="relative">
+            <IconSearch
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id={SEARCH_ID}
+              type="search"
+              aria-label="Buscar lançamentos"
+              placeholder="Buscar por título, anotação ou rótulo"
+              value={search}
+              onFocus={() => setTyped(search)}
+              onBlur={() => setTyped(null)}
+              onChange={(event) => {
+                setTyped(event.target.value);
+                onChange({ busca: event.target.value || undefined });
+              }}
+              className="pl-10"
+            />
+          </div>
+          <ToggleGroup
+            label="Tipo de lançamento"
+            value={filters.tipo ?? "all"}
+            options={KINDS}
+            onChange={(value) => onChange({ tipo: value === "all" ? undefined : value })}
           />
-          <Input
-            id={SEARCH_ID}
-            type="search"
-            aria-label="Buscar lançamentos"
-            placeholder="Buscar por título, anotação ou rótulo"
-            value={search}
-            onFocus={() => setTyped(search)}
-            onBlur={() => setTyped(null)}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              onChange({ busca: event.target.value || undefined });
-            }}
-            className="pl-10"
-          />
-        </div>
-        <Choice
-          label="Tipo de lançamento"
-          value={filters.tipo ?? "all"}
-          options={KINDS}
-          onChange={(value) => onChange({ tipo: value === "all" ? undefined : value })}
-        />
-        <div className="grid grid-cols-2 gap-3 md:contents">
-          <select
-            aria-label="Rótulo"
-            className={select}
-            value={filters.rotulo ?? ""}
-            onChange={(event) => onChange({ rotulo: event.target.value || undefined })}>
-            <option value="">Todos os rótulos</option>
-            {tags.map((tag) => (
-              <option key={tag.id} value={tag.id}>
-                {tag.name}
-              </option>
-            ))}
-            <option value="sem">Sem rótulo</option>
-          </select>
-          <select
-            aria-label="Mês"
-            className={select}
-            value={filters.mes ?? ""}
-            onChange={(event) => onChange({ mes: event.target.value || undefined })}>
-            <option value="">Todos os meses</option>
-            {months.map((month) => (
-              <option key={month} value={month}>
-                {formatMonth(month)}
-              </option>
-            ))}
-          </select>
-        </div>
-      </search>
-      <output className="mt-5 flex flex-wrap gap-x-5 border-b pb-3 text-sm text-muted-foreground valores">
-        <span>
-          <strong className="font-semibold text-foreground">{count.toLocaleString("pt-BR")}</strong>{" "}
-          {count === 1 ? "lançamento" : "lançamentos"}
-        </span>
-        <span>
-          Entrou <strong className="font-semibold text-entrada">{formatMoney(incomeCents)}</strong>
-        </span>
-        <span>
-          Saiu <strong className="font-semibold text-foreground">{formatMoney(expenseCents)}</strong>
-        </span>
-      </output>
+          <div className="grid grid-cols-2 gap-3 md:contents">
+            <Select
+              label="Rótulo"
+              value={filters.rotulo ?? ""}
+              options={[
+                { value: "", label: "Todos os rótulos" },
+                ...tags.map((tag) => ({ value: tag.id, label: tag.name, icon: <TagDot color={tag.color} /> })),
+                { value: "sem", label: "Sem rótulo" },
+              ]}
+              onChange={(rotulo) => onChange({ rotulo: rotulo || undefined })}
+            />
+            <Select
+              label="Mês"
+              value={filters.mes ?? ""}
+              options={[
+                { value: "", label: "Todos os meses" },
+                ...months.map((month) => ({ value: month, label: formatMonth(month) })),
+              ]}
+              onChange={(mes) => onChange({ mes: mes || undefined })}
+            />
+          </div>
+        </search>
+        <output className="mt-5 flex flex-wrap gap-x-5 border-b pb-3 text-sm text-muted-foreground valores">
+          <span>
+            <strong className="font-semibold text-foreground">{count.toLocaleString("pt-BR")}</strong>{" "}
+            {count === 1 ? "lançamento" : "lançamentos"}
+          </span>
+          <span>
+            Entrou <strong className="font-semibold text-entrada">{formatMoney(incomeCents)}</strong>
+          </span>
+          <span>
+            Saiu <strong className="font-semibold text-foreground">{formatMoney(expenseCents)}</strong>
+          </span>
+        </output>
+      </Activity>
       <Activity mode={count === 0 ? "visible" : "hidden"}>
-        <div className="grid justify-items-start gap-4 py-12">
-          <p className="text-xl titulo">{filtered ? "Nada com esses filtros" : "Nenhum lançamento ainda"}</p>
-          <Button
-            variant={filtered ? "outline" : "default"}
-            className="px-4"
-            onClick={() => {
-              if (!filtered) return focusQuickEntry();
-              setTyped(null);
-              onChange({ busca: undefined, tipo: undefined, rotulo: undefined, mes: undefined });
-            }}>
-            {filtered ? "Limpar filtros" : "Lançar o primeiro"}
-          </Button>
+        <div className="mt-6">
+          {filtered ? (
+            <EmptyState
+              icon={IconSearch}
+              title="Nada com esses filtros"
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setTyped(null);
+                    onChange({ busca: undefined, tipo: undefined, rotulo: undefined, mes: undefined });
+                  }}>
+                  Limpar filtros
+                </Button>
+              }>
+              Tente outra palavra ou volte a ver todos os lançamentos.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={IconReceipt}
+              title="Nenhum lançamento ainda"
+              action={
+                <>
+                  <Button onClick={() => newTransaction("expense")}>Anotar um gasto</Button>
+                  <Button variant="outline" onClick={() => newTransaction("income")}>
+                    Anotar uma entrada
+                  </Button>
+                </>
+              }>
+              Tudo o que você gasta e recebe fica aqui, do mais novo ao mais antigo, com busca e filtros.
+            </EmptyState>
+          )}
         </div>
       </Activity>
       <VirtualLedger items={shown} tags={tags} />
@@ -161,7 +179,7 @@ function VirtualLedger({ items, tags }: { items: readonly Transaction[]; tags: r
     scrollMargin: margin,
   });
   return (
-    <ul ref={list} className="relative -mx-2" style={{ height: virtualizer.getTotalSize() }}>
+    <ul ref={list} className="relative -mx-3" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map(({ key, index, start }) => {
         const row = rows[index]!;
         return (
@@ -172,7 +190,7 @@ function VirtualLedger({ items, tags }: { items: readonly Transaction[]; tags: r
             className="absolute inset-x-0 top-0"
             style={{ transform: `translateY(${start - margin}px)` }}>
             {row.type === "day" ? (
-              <h2 className="flex items-baseline justify-between px-2 pt-5 pb-1.5 text-sm font-semibold">
+              <h2 className="flex items-baseline justify-between px-3 pt-5 pb-1.5 text-sm font-semibold">
                 {formatDay(row.day, today)}
                 <Activity mode={row.count > 1 ? "visible" : "hidden"}>
                   <span className="font-normal text-muted-foreground valores">

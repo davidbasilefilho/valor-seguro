@@ -3,15 +3,21 @@ import { cn } from "cn";
 import { useState, useSyncExternalStore } from "react";
 
 import { Button, buttonClass } from "../components/ui/button";
+import { EntryField } from "../components/ui/entry-field";
+import { budgetStatus } from "../domain/budgets";
 import { colorVar } from "../domain/colors";
 import { addDays, formatDay, formatDayShort, today } from "../domain/dates";
 import { formatMoney } from "../domain/money";
 import { parseQuickEntry, type QuickEntry } from "../domain/quick-entry";
 import { STARTER_TAGS } from "../domain/starter-tags";
 import { spendByTag, totalsOf } from "../domain/summary";
-import type { Tag, Transaction } from "../domain/types";
+import type { Budget, Tag, Transaction } from "../domain/types";
+import { Bar } from "../ui/bar";
 import { Brand } from "../ui/brand";
+import { MoneyFigure } from "../ui/money-figure";
 import { TagName } from "../ui/tag-mark";
+import { Texture } from "../ui/texture";
+import { BudgetMeter } from "./budget-meter";
 import { draftOf } from "./draft";
 
 /** O que só faz falta depois de a pessoa decidir usar. */
@@ -19,8 +25,8 @@ const loadApp = () => Promise.all([import("../data/account"), import("../data/ac
 
 /** Os rótulos com que o app começa, para a demonstração entender `#mercado`. */
 const TAGS: readonly Tag[] = STARTER_TAGS.map((tag) => ({ ...tag, id: tag.name }));
-const EXAMPLE = "mercado 84,90 ontem #mercado";
-const MORE = ["cinema 62 sábado #lazer", "táxi 23,40 #transporte", "salário 4.200 dia 5 #salário"];
+const EXAMPLE = "mercado R$ 84,90 ontem #mercado";
+const MORE = ["cinema R$ 62,00 sábado #lazer", "táxi R$ 23,40 #transporte", "salário R$ 4.200,00 dia 5 #salário"];
 const EXAMPLES = [EXAMPLE, ...MORE];
 
 /** O mês de exemplo: o que foi, quanto, há quantos dias e o rótulo. */
@@ -29,15 +35,16 @@ const MONTH = [
   ["Farmácia", 3790, 3, "Saúde"],
   ["Recarga do bilhete", 5000, 5, "Transporte"],
   ["Conta de luz", 16840, 6, "Casa"],
+  ["Cinema", 6200, 7, "Lazer"],
   ["Compra do mês", 41260, 8, "Mercado"],
+  ["Internet", 9990, 9, "Casa"],
 ] as const;
 const INCOME = 320000;
 
-const FACTS = [
-  ["Sem conta para começar", "Seus dados ficam no aparelho. Crie uma conta quando quiser usar em mais de um."],
-  ["Funciona sem internet", "O app lê do próprio aparelho e envia o que você lançou quando a conexão volta."],
-  ["Orçamentos por rótulo", "Defina um limite para cada um e veja quanto ainda dá para gastar por dia."],
-] as const;
+/** O limite do exemplo: quanto a pessoa quer gastar no mês, contando tudo. */
+const LIMIT = 240000;
+
+const order = (index: number) => ({ "--ordem": index }) as React.CSSProperties;
 
 export function Landing() {
   const navigate = useNavigate();
@@ -69,75 +76,79 @@ export function Landing() {
           <Brand className="text-inherit [&_span]:text-inherit" />
           <Link
             to="/entrar"
-            className={buttonClass({
-              variant: "ghost",
-              className:
-                "-mr-4 h-11 px-4 text-base hover:bg-faixa-texto/10 hover:text-inherit dark:hover:bg-faixa-texto/10",
-            })}>
+            className={buttonClass({ variant: "faixa", className: "-mr-4 border-transparent text-base" })}>
             Entrar
           </Link>
         </div>
       </header>
       <main className="flex-1">
-        <div className="bg-faixa text-faixa-texto">
+        <div className="relative isolate overflow-hidden bg-faixa text-faixa-texto">
+          <Texture className="opacity-15" />
           <div className="mx-auto w-full max-w-6xl px-5 pt-8 pb-28 md:px-8 md:pt-10 md:pb-32">
-            <h1 className="max-w-4xl text-[clamp(2.25rem,5.4vw,4rem)] leading-[1.04] titulo">
-              Anote seus gastos como quem manda mensagem
+            <h1 className="max-w-4xl chegar text-[clamp(2.25rem,5.6vw,4.25rem)] leading-[1.04] titulo">
+              Saiba para onde vai o seu dinheiro
             </h1>
+            <p className="mt-4 max-w-[52ch] chegar text-lg text-faixa-texto/85" style={order(1)}>
+              Anote o que você gasta e recebe em segundos, e veja no mesmo instante quanto sobra e quanto ainda dá para
+              gastar.
+            </p>
             {/* O foco só adianta o download do app. */}
             {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
             <form
-              className="mt-7 md:mt-9"
+              className="mt-8 chegar"
+              style={order(2)}
               onFocus={() => void loadApp()}
               onSubmit={(event) => {
                 event.preventDefault();
                 void start();
               }}>
-              <label htmlFor="experimente" className="md:text-lg">
-                Escreva um gasto e veja onde ele entra
-              </label>
-              <div className="mt-3 flex flex-col gap-2 rounded-lg bg-card p-2 text-foreground transition-shadow focus-within:shadow-[inset_0_-4px_0_var(--realce)] md:flex-row md:items-center">
-                <input
-                  id="experimente"
-                  value={text}
-                  maxLength={200}
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  // O exemplo sai com a primeira letra, sem precisar apagar.
-                  onFocus={(event) => EXAMPLES.includes(text) && event.target.select()}
-                  onChange={(event) => setText(event.target.value)}
-                  className="h-14 w-full min-w-0 bg-transparent px-3 text-xl outline-none md:h-16 md:flex-1 md:px-4 md:text-3xl"
-                />
-                <Button type="submit" size="lg" className="h-14 px-7 text-lg">
+              <EntryField
+                id="experimente"
+                label="Experimente: escreva um gasto ou uma entrada"
+                text={text}
+                entry={entry}
+                tags={TAGS}
+                onText={setText}
+                // O exemplo sai com a primeira letra, sem precisar apagar.
+                selectOnFocus={EXAMPLES.includes(text)}
+                className="border-transparent focus-within:border-moeda">
+                <Button type="submit" size="lg" className="w-full sm:w-auto md:h-14 md:px-7 md:text-lg">
                   Começar a usar
                 </Button>
-              </div>
-              <div className="-mx-5 mt-4 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:px-0">
-                <span className="mr-1 hidden shrink-0 sm:block">Outros exemplos</span>
+              </EntryField>
+              <div className="-mx-5 mt-3 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:px-1">
+                <span className="mr-1 hidden shrink-0 text-sm sm:block">Outros exemplos</span>
                 {MORE.map((example) => (
-                  <button
+                  <Button
                     key={example}
-                    type="button"
+                    variant="faixa"
+                    size="sm"
                     aria-pressed={text === example}
                     onClick={() => setText(example)}
-                    className="h-11 shrink-0 rounded-md border border-faixa-texto/35 px-3 text-sm outline-none hover:bg-faixa-texto/10 focus-visible:ring-3 focus-visible:ring-faixa-texto/50 active:bg-faixa-texto/20 aria-pressed:border-faixa-texto aria-pressed:bg-faixa-texto/15 md:h-9">
+                    className="font-normal aria-pressed:border-faixa-texto aria-pressed:bg-faixa-texto/15">
                     {example}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </form>
           </div>
         </div>
         <div className="mx-auto -mt-20 w-full max-w-6xl px-5 md:px-8">
-          <SampleMonth entry={entry} day={day} />
-          <ul className="grid gap-x-12 gap-y-8 py-12 md:grid-cols-3 md:py-16">
-            {FACTS.map(([title, body]) => (
-              <li key={title}>
-                <h2 className="text-lg titulo">{title}</h2>
-                <p className="mt-1.5 text-muted-foreground">{body}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="chegar" style={order(3)}>
+            <SampleMonth entry={entry} day={day} />
+          </div>
+          <section className="flex flex-wrap items-center justify-between gap-x-10 gap-y-6 py-14 md:py-20">
+            <div>
+              <h2 className="text-2xl titulo md:text-3xl">O próximo mês começa com o gasto de hoje</h2>
+              <p className="mt-2 max-w-[52ch] text-muted-foreground">
+                Não precisa de planilha nem de conta: comece agora, e crie uma conta só se quiser usar em outro
+                aparelho.
+              </p>
+            </div>
+            <Button size="lg" onClick={() => void start()}>
+              Começar a usar
+            </Button>
+          </section>
         </div>
       </main>
     </div>
@@ -174,6 +185,16 @@ function SampleMonth({ entry, day }: { entry: QuickEntry; day: string }) {
   const income = INCOME + incomeCents;
   const spend = spendByTag(month, tags).filter(({ cents }) => cents > 0);
   const most = spend[0]?.cents ?? 1;
+  const start = month.reduce((first, { date }) => (date < first ? date : first), day);
+  // O período do exemplo começa no primeiro gasto dele, para a conta por dia fazer sentido em qualquer dia do mês.
+  const budget: Budget = {
+    id: "limite",
+    name: "Limite do mês",
+    limitCents: LIMIT,
+    tagIds: [],
+    range: { start, end: addDays(day, 18) },
+    createdAt: 0,
+  };
   return (
     <section
       aria-label="Um mês de exemplo com o seu gasto"
@@ -185,7 +206,7 @@ function SampleMonth({ entry, day }: { entry: QuickEntry; day: string }) {
             <li
               key={item.id}
               className={cn(
-                "flex min-h-15 items-center justify-between gap-4 rounded-md px-3 py-2",
+                "flex min-h-14 items-center justify-between gap-4 rounded-md px-3 py-2",
                 item === written && "bg-realce/30 dark:bg-realce/20"
               )}>
               <div className="min-w-0">
@@ -214,19 +235,14 @@ function SampleMonth({ entry, day }: { entry: QuickEntry; day: string }) {
         </ul>
       </div>
       <div className="mt-6 min-w-0 border-t px-3 pt-6 md:mt-0 md:border-t-0 md:border-l md:py-1 md:pr-0 md:pl-10">
-        <p className="text-muted-foreground">Sobra até agora</p>
-        <p className="mt-1 text-[clamp(2rem,4vw,2.75rem)] leading-tight figura">{formatMoney(income - expenseCents)}</p>
-        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
-          <div>
-            <dt className="text-sm text-muted-foreground">Entrou</dt>
-            <dd className="font-semibold text-entrada valores">{formatMoney(income)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">Saiu</dt>
-            <dd className="font-semibold valores">{formatMoney(expenseCents)}</dd>
-          </div>
-        </dl>
-        <h3 className="mt-7 mb-3 titulo">Para onde foi</h3>
+        <h3 className="text-muted-foreground">Quanto sobra?</h3>
+        <MoneyFigure
+          cents={income - expenseCents}
+          className="mt-1 block text-[clamp(2rem,4vw,2.75rem)] leading-tight"
+        />
+        <h3 className="mt-7 mb-3 text-muted-foreground">Quanto ainda dá para gastar?</h3>
+        <BudgetMeter budget={budget} status={budgetStatus(budget, month, day)} />
+        <h3 className="mt-7 mb-3 text-muted-foreground">Para onde foi?</h3>
         <ul className="grid gap-3">
           {spend.slice(0, 5).map(({ tag, cents }) => (
             <li key={tag?.id ?? "sem"}>
@@ -234,11 +250,7 @@ function SampleMonth({ entry, day }: { entry: QuickEntry; day: string }) {
                 <span className="truncate">{tag?.name ?? "Sem rótulo"}</span>
                 <span className="shrink-0 font-medium valores">{formatMoney(cents)}</span>
               </p>
-              <span
-                aria-hidden
-                className="mt-1 block h-2 origin-left rounded-r-sm transition-transform duration-300 ease-out"
-                style={{ background: colorVar(tag?.color ?? "lobo"), transform: `scaleX(${cents / most})` }}
-              />
+              <Bar share={cents / most} color={colorVar(tag?.color ?? "lobo")} className="mt-1" />
             </li>
           ))}
         </ul>

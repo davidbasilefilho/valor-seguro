@@ -5,16 +5,15 @@ import { useSelector } from "@tanstack/react-store";
 import { cn } from "cn";
 import { Activity, useState, useSyncExternalStore } from "react";
 
-import { Button } from "../components/ui/button";
+import { Button, buttonClass } from "../components/ui/button";
 import { signIn, signUp } from "../data/account";
 import { auth, AuthError } from "../data/auth";
 import { sessionStore } from "../data/session";
 import { Brand } from "../ui/brand";
 import { FormField } from "../ui/form-field";
-import { Waves } from "../ui/waves";
+import { Texture } from "../ui/texture";
 
-const link =
-  "rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const link = buttonClass({ variant: "link", size: "inline" });
 const messageOf = (error: unknown) =>
   error instanceof AuthError ? error.message : "Algo falhou do nosso lado. Tente de novo em instantes.";
 
@@ -43,9 +42,9 @@ function Frame({ title, children }: { title: string; children: React.ReactNode }
   // Quem já usa o app volta para as próprias telas, e não para a capa.
   const back = useSessionKind() ? ({ to: "/painel", label: "Voltar ao painel" } as const) : HOME;
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden px-5 py-10">
-      <Waves className="absolute inset-x-0 top-1/2 -z-10 h-[70vh] w-full -translate-y-1/2 opacity-15" />
-      <div className="w-full max-w-md rounded-lg border bg-card p-6 sm:p-8">
+    <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-faixa px-5 py-10 text-faixa-texto">
+      <Texture className="opacity-10" />
+      <div className="w-full max-w-md chegar rounded-lg bg-card p-6 text-foreground sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <Brand />
           <Link to={back.to} className={cn(link, "inline-flex min-h-11 items-center gap-1.5 text-sm")}>

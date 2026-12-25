@@ -1,8 +1,8 @@
 import archivo from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 
+import { Toaster } from "../components/ui/toaster";
 import { NotFound } from "../features/not-found";
-import { Toaster } from "../ui/toaster";
 
 import styles from "../styles.css?url";
 
@@ -10,11 +10,15 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+      },
       { title: "Valor Seguro" },
       {
         name: "description",
-        content: "Anote gastos e entradas numa frase. Abre na hora, funciona sem internet e não pede conta.",
+        content:
+          "Saiba para onde vai o seu dinheiro: anote gastos e entradas em segundos e veja quanto ainda dá para gastar.",
       },
       { name: "theme-color", content: "#0d1a21", media: "(prefers-color-scheme: dark)" },
     ],

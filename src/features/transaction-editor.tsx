@@ -1,43 +1,97 @@
-import { IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useSelector } from "@tanstack/react-store";
-import { Activity } from "react";
+import { Activity, useRef, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
+import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
+import { ToggleGroup } from "../components/ui/toggle-group";
 import { addTransaction, removeTransaction, saveTransaction, type TransactionDraft } from "../data/actions";
-import { useSpace } from "../data/hooks";
+import { useSpace, useTags, useToday } from "../data/hooks";
+import { addDays } from "../domain/dates";
 import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
-import { Choice } from "../ui/choice";
-import { FormField } from "../ui/form-field";
+import type { EntryPart } from "../ui/entry-parts";
+import { FormField, MoneyField } from "../ui/form-field";
 import { TagPicker } from "../ui/tag-picker";
-import { closeEditor, editor } from "./stores";
-
-const KINDS = [
-  { value: "expense", label: "Saída" },
-  { value: "income", label: "Entrada" },
-] as const;
+import { titleOf } from "./draft";
+import { KINDS } from "./kinds";
+import { Repeats, useRepeats } from "./repeats";
+import { closeEditor, editor, QUICK_ENTRY_ID } from "./stores";
 
 export function TransactionEditor() {
-  const { open, id, draft } = useSelector(editor, (state) => state);
+  const { open, id, draft, focus } = useSelector(editor, (state) => state);
+  const form = useRef<HTMLDivElement>(null);
+  const toPhrase = useRef(false);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeEditor()}>
-      <DialogContent>
+      <DialogContent
+        finalFocus={() => {
+          const phrase = toPhrase.current;
+          toPhrase.current = false;
+          return phrase ? document.getElementById(QUICK_ENTRY_ID) : true;
+        }}
+        initialFocus={() => form.current?.querySelector<HTMLElement>(`[data-part=${focus}] :is(input, button)`)}>
         <DialogTitle>{id ? "Editar lançamento" : "Novo lançamento"}</DialogTitle>
-        {draft ? <EditorForm key={id ?? "novo"} id={id} draft={draft} /> : <span hidden />}
+        <Activity mode={id ? "hidden" : "visible"}>
+          <Button
+            variant="link"
+            size="inline"
+            className="min-h-11 justify-self-start text-sm md:min-h-0"
+            onClick={() => {
+              toPhrase.current = true;
+              closeEditor();
+            }}>
+            <IconPencil aria-hidden />
+            Prefiro escrever numa frase
+          </Button>
+        </Activity>
+        <div ref={form} className="min-w-0">
+          {draft ? <EditorForm key={id ?? "novo"} id={id} draft={draft} /> : <span hidden />}
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
+const DAYS = [
+  { value: "today", label: "Hoje" },
+  { value: "yesterday", label: "Ontem" },
+  { value: "other", label: "Outro dia" },
+] as const;
+
+function DayField({ children, day, onDay }: { children: React.ReactNode; day: string; onDay: (day: string) => void }) {
+  const today = useToday();
+  const yesterday = addDays(today, -1);
+  const [other, setOther] = useState(day !== today && day !== yesterday);
+  return (
+    <div data-part="date" className="grid gap-2">
+      <span className="text-sm font-medium">Dia</span>
+      <ToggleGroup
+        label="Dia"
+        value={other ? "other" : day === today ? "today" : "yesterday"}
+        options={DAYS}
+        onChange={(value) => {
+          setOther(value === "other");
+          if (value !== "other") onDay(value === "today" ? today : yesterday);
+        }}
+      />
+      <Activity mode={other ? "visible" : "hidden"}>{children}</Activity>
+    </div>
+  );
+}
+
 function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft }) {
   const space = useSpace();
+  const tags = useTags();
+  const repeats = useRepeats().length > 0;
   const form = useForm({
     defaultValues: { ...draft, amount: draft.amountCents ? formatDecimal(draft.amountCents) : "" },
     onSubmit: ({ value: { amount, ...value } }) => {
-      const next = { ...value, title: value.title.trim(), notes: value.notes.trim(), amountCents: parseMoney(amount)! };
+      const title = titleOf({ ...value, title: value.title.trim() }, tags);
+      const next = { ...value, title, notes: value.notes.trim(), amountCents: parseMoney(amount)! };
       if (id) saveTransaction(space, id, next);
       else addTransaction(space, next);
       closeEditor();
@@ -48,6 +102,7 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
     if (row) removeTransaction(space, row);
     closeEditor();
   };
+  const part = (name: EntryPart) => ({ "data-part": name });
   return (
     <form
       noValidate
@@ -56,52 +111,71 @@ function EditorForm({ id, draft }: { id: string | null; draft: TransactionDraft 
         event.preventDefault();
         void form.handleSubmit();
       }}>
+      <Activity mode={!id && repeats ? "visible" : "hidden"}>
+        <Repeats onDone={closeEditor} />
+      </Activity>
       <form.Field name="kind">
-        {(field) => <Choice label="Tipo" value={field.state.value} options={KINDS} onChange={field.handleChange} />}
+        {(field) => (
+          <ToggleGroup label="Tipo" value={field.state.value} options={KINDS} onChange={field.handleChange} />
+        )}
       </form.Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div {...part("amount")}>
         <form.Field
           name="amount"
           validators={{ onSubmit: ({ value }) => (parseMoney(value) ? undefined : "Escreva um valor, como 84,90.") }}>
-          {(field) => <FormField field={field} label="Valor (R$)" inputMode="decimal" autoComplete="off" />}
-        </form.Field>
-        <form.Field name="date" validators={{ onSubmit: ({ value }) => (isDay(value) ? undefined : "Escolha o dia.") }}>
-          {(field) => <FormField field={field} label="Dia" type="date" required />}
+          {(field) => <MoneyField field={field} label="Valor" large />}
         </form.Field>
       </div>
-      <form.Field
-        name="title"
-        validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : "Diga com o que foi.") }}>
-        {(field) => <FormField field={field} label="Título" maxLength={120} autoComplete="off" />}
-      </form.Field>
-      <form.Subscribe selector={({ values }) => [values.tagIds, values.newTags] as const}>
-        {([tagIds, newTags]) => (
-          <TagPicker
-            legend="Rótulos"
-            tagIds={tagIds}
-            newTags={newTags}
-            onChange={(ids) => form.setFieldValue("tagIds", ids)}
-            onNewTags={(names) => form.setFieldValue("newTags", names)}
-          />
+      <div {...part("title")}>
+        <form.Field name="title">
+          {(field) => (
+            <FormField
+              field={field}
+              label="O que foi"
+              placeholder="Mercado, aluguel…"
+              maxLength={120}
+              autoComplete="off"
+            />
+          )}
+        </form.Field>
+      </div>
+      <form.Field name="date" validators={{ onSubmit: ({ value }) => (isDay(value) ? undefined : "Escolha o dia.") }}>
+        {(field) => (
+          <DayField day={field.state.value} onDay={field.handleChange}>
+            <FormField field={field} label="Data" type="date" required />
+          </DayField>
         )}
-      </form.Subscribe>
+      </form.Field>
+      <div {...part("tags")}>
+        <form.Subscribe selector={({ values }) => [values.tagIds, values.newTags] as const}>
+          {([tagIds, newTags]) => (
+            <TagPicker
+              legend="Rótulos"
+              tagIds={tagIds}
+              newTags={newTags}
+              onChange={(ids) => form.setFieldValue("tagIds", ids)}
+              onNewTags={(names) => form.setFieldValue("newTags", names)}
+            />
+          )}
+        </form.Subscribe>
+      </div>
       <form.Field name="notes">
         {(field) => (
-          <label htmlFor="anotacao" className="grid gap-1.5 text-sm font-medium">
-            Anotação
+          <div className="grid gap-1.5">
+            <Label htmlFor="anotacao">Anotação</Label>
             <Textarea
               id="anotacao"
               value={field.state.value}
               maxLength={1000}
-              className="font-normal"
               onChange={(event) => field.handleChange(event.target.value)}
             />
-          </label>
+          </div>
         )}
       </form.Field>
-      <div className="flex gap-2">
+      {/* Preso embaixo: dá para lançar sem rolar, mesmo com o teclado do celular aberto. */}
+      <div className="sticky bottom-[calc(-1.25rem-env(safe-area-inset-bottom))] -mx-5 -mb-5 flex gap-2 border-t bg-popover px-5 py-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6">
         <Activity mode={id ? "visible" : "hidden"}>
-          <Button type="button" variant="destructive" size="lg" className="px-4" onClick={erase}>
+          <Button type="button" variant="destructive" size="lg" onClick={erase}>
             <IconTrash aria-hidden />
             Apagar
           </Button>

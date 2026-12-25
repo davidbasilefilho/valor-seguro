@@ -1,11 +1,11 @@
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
-import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTags, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Activity, useDeferredValue, useState, ViewTransition } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
+import { Item } from "../components/ui/item";
+import { SwatchGroup } from "../components/ui/swatch-group";
 import { removeTag, saveTag } from "../data/actions";
 import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { COLORS, colorVar, nextColor } from "../domain/colors";
@@ -14,6 +14,7 @@ import { formatMoney } from "../domain/money";
 import { inMonth } from "../domain/summary";
 import { normalize } from "../domain/text";
 import type { Tag } from "../domain/types";
+import { EmptyState } from "../ui/empty-state";
 import { FormField } from "../ui/form-field";
 import { PageTitle } from "../ui/section";
 import { TagDot } from "../ui/tag-mark";
@@ -39,28 +40,32 @@ export function TagsPage() {
       <PageTitle
         title="Rótulos"
         action={
-          <Button size="lg" className="px-5" onClick={() => edit(null)}>
-            <IconPlus aria-hidden />
-            Novo rótulo
-          </Button>
+          <Activity mode={tags.length === 0 ? "hidden" : "visible"}>
+            <Button size="lg" onClick={() => edit(null)}>
+              <IconPlus aria-hidden />
+              Novo rótulo
+            </Button>
+          </Activity>
         }>
         Também dá para criar um rótulo ao lançar: escreva # e o nome.
       </PageTitle>
       <Activity mode={tags.length === 0 ? "visible" : "hidden"}>
-        <p className="border-t py-10 text-muted-foreground">
-          Nenhum rótulo. Eles juntam gastos parecidos e contam nos orçamentos.
-        </p>
+        <div>
+          <EmptyState
+            icon={IconTags}
+            title="Nenhum rótulo"
+            action={<Button onClick={() => edit(null)}>Criar um rótulo</Button>}>
+            Rótulos juntam gastos parecidos, como mercado ou transporte, para você ver quanto cada parte da vida custa.
+          </EmptyState>
+        </div>
       </Activity>
-      <ul className="grid border-t md:grid-cols-2 md:gap-x-12">
+      <ul className="grid gap-2 md:grid-cols-2 md:gap-x-4">
         {tags.map((tag) => {
           const count = uses.get(tag.id) ?? 0;
           return (
             <ViewTransition key={tag.id}>
-              <li className="border-b">
-                <button
-                  type="button"
-                  onClick={() => edit(tag)}
-                  className="flex min-h-16 w-full items-center gap-3.5 rounded-md py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:px-2">
+              <li>
+                <Item onClick={() => edit(tag)} className="min-h-16 border bg-card">
                   <TagDot color={tag.color} className="size-4" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{tag.name}</span>
@@ -74,7 +79,7 @@ export function TagsPage() {
                       <span className="text-sm text-muted-foreground">em {formatMonthName(month)}</span>
                     </span>
                   </Activity>
-                </button>
+                </Item>
               </li>
             </ViewTransition>
           );
@@ -123,21 +128,12 @@ function TagForm({ tag, onDone }: { tag: Tag | null; onDone: () => void }) {
         {(field) => (
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Cor</legend>
-            <RadioGroup
+            <SwatchGroup
+              label="Cor"
               value={field.state.value}
-              onValueChange={(value) => field.handleChange(value)}
-              className="flex flex-wrap gap-2">
-              {COLORS.map(({ name, label }) => (
-                <Radio.Root
-                  key={name}
-                  value={name}
-                  aria-label={label}
-                  title={label}
-                  className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:ring-2 data-checked:ring-foreground">
-                  <span className="size-8 rounded-full" style={{ background: colorVar(name) }} />
-                </Radio.Root>
-              ))}
-            </RadioGroup>
+              options={COLORS.map(({ name, label }) => ({ value: name, label, color: colorVar(name) }))}
+              onChange={field.handleChange}
+            />
           </fieldset>
         )}
       </form.Field>
@@ -152,7 +148,7 @@ function TagForm({ tag, onDone }: { tag: Tag | null; onDone: () => void }) {
             type="button"
             variant="destructive"
             size="lg"
-            className="px-4"
+
             onClick={() => {
               if (tag) removeTag(space, tag);
               onDone();

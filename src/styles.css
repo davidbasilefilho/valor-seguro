@@ -13,8 +13,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Impressão de segurança: papel frio, tinta petróleo e o amarelo da nota de 20
- * só onde a pessoa escreve. As cores dos rótulos são as das cédulas do real.
+ * Papel frio, tinta petróleo e o amarelo da nota de 20 na moeda da marca e no que
+ * acabou de ser escrito. As cores dos rótulos são as das cédulas do real.
  */
 :root {
   color-scheme: light;
@@ -48,7 +48,8 @@
   --entrada: #0a7d56;
   --entrada-marca: #0a8f62;
   --saida-marca: #0b4f63;
-  --cedula: oklch(0.925 0.028 185);
+  --moeda: oklch(0.76 0.15 82);
+  --dia: oklch(0.55 0.13 300);
   --faixa: oklch(0.37 0.07 217);
   --faixa-texto: oklch(0.98 0.008 175);
 
@@ -61,7 +62,10 @@
   --nota-beija: #3f8f3f;
   --nota-lobo: #6f7a85;
 
-  --radius: 0.375rem;
+  --suave: cubic-bezier(0.2, 0, 0, 1);
+  --mola: linear(0, 0.32 12%, 0.72 26%, 0.94 40%, 1.012 52%, 1.016 62%, 1.004 80%, 1);
+  /* Quanto o teclado do celular cobre; quem mede é o `app-layout`. */
+  --teclado: 0px;
 }
 
 .dark {
@@ -83,7 +87,8 @@
   --entrada: #4cc497;
   --entrada-marca: #2fa878;
   --saida-marca: #c9dde4;
-  --cedula: oklch(0.262 0.036 212);
+  --moeda: oklch(0.84 0.14 90);
+  --dia: oklch(0.72 0.12 300);
   --faixa: oklch(0.33 0.055 215);
   --faixa-texto: oklch(0.96 0.012 190);
 
@@ -95,6 +100,14 @@
   --nota-garca: #8f74dd;
   --nota-beija: #4fa04f;
   --nota-lobo: #8a95a0;
+}
+
+/* Três cantos: o que fica dentro de um controle, os controles, e as superfícies que os guardam. */
+@theme {
+  --radius-*: initial;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1.125rem;
 }
 
 @theme inline {
@@ -119,13 +132,9 @@
   --color-ring: var(--ring);
   --color-realce: var(--realce);
   --color-entrada: var(--entrada);
-  --color-cedula: var(--cedula);
   --color-faixa: var(--faixa);
+  --color-moeda: var(--moeda);
   --color-faixa-texto: var(--faixa-texto);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -174,6 +183,47 @@
   font-variant-numeric: tabular-nums;
 }
 
+@utility textura {
+  mask-image: linear-gradient(to left, black, transparent 60%), linear-gradient(to bottom, transparent, black 5rem);
+  mask-composite: intersect;
+}
+
+/* O que a frase do lançamento já entendeu. Nada aqui muda a largura das letras. */
+.trecho {
+  border-radius: 0.3em;
+  background: color-mix(in oklch, var(--cor) 20%, transparent);
+  box-shadow: 0 0 0 0.09em color-mix(in oklch, var(--cor) 20%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: reconhecer 260ms var(--suave);
+}
+.trecho[data-type="amount"] {
+  -webkit-text-stroke: 0.025em currentColor;
+}
+@keyframes reconhecer {
+  from {
+    background: color-mix(in oklch, var(--cor) 60%, transparent);
+    box-shadow: 0 0 0 0.3em color-mix(in oklch, var(--cor) 0%, transparent);
+  }
+}
+
+/* A chegada de uma tela: cada bloco sobe um pouco depois do anterior. */
+@utility chegar {
+  animation: chegar 480ms var(--suave) both;
+  animation-delay: calc(var(--ordem, 0) * 70ms);
+}
+@keyframes chegar {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes crescer {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 /* Uma troca de tela ou de lista por vez, curta e sem travar o toque. */
 ::view-transition {
   pointer-events: none;
@@ -181,8 +231,30 @@
 ::view-transition-group(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: 160ms;
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  animation-duration: 220ms;
+  animation-timing-function: var(--suave);
+}
+/* Entre as telas, o conteúdo sobe, a marca da aba desliza e a barra de lançar fica por cima. */
+::view-transition-old(conteudo) {
+  animation: sair 120ms var(--suave) both;
+}
+::view-transition-new(conteudo) {
+  animation: chegar 280ms var(--suave) 60ms both;
+}
+::view-transition-group(barra),
+::view-transition-group(rodape) {
+  z-index: 1;
+}
+::view-transition-group(aba-topo),
+::view-transition-group(aba-base) {
+  z-index: 2;
+  animation-duration: 300ms;
+  animation-timing-function: var(--mola);
+}
+@keyframes sair {
+  to {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -195,6 +267,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
@@ -203,7 +276,7 @@
 /* A dica do gráfico usa a superfície dos menus. */
 .dica {
   border: 1px solid var(--border) !important;
-  border-radius: var(--radius) !important;
+  border-radius: var(--radius-md) !important;
   background: var(--popover) !important;
   color: var(--popover-foreground) !important;
   font: 500 0.8125rem/1.5 var(--font-sans, "Archivo", sans-serif) !important;

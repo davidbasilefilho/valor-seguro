@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { budgetStatus } from "../src/domain/budgets";
 import { addMonths, formatDay, makeDay, monthRange } from "../src/domain/dates";
 import { toCsv } from "../src/domain/export";
-import { parseMoney } from "../src/domain/money";
-import { parseQuickEntry, tagCompletions } from "../src/domain/quick-entry";
-import { cumulativeSpend, monthlyTotals, spendByTag } from "../src/domain/summary";
+import { moneyAsTyped, parseMoney } from "../src/domain/money";
+import { moneyInPlace, parseQuickEntry, tagCompletions } from "../src/domain/quick-entry";
+import { cumulativeSpend, dailySpend, monthlyTotals, spendByTag } from "../src/domain/summary";
 import type { Budget, Tag, Transaction } from "../src/domain/types";
 
 const today = "2026-12-24"; // quinta-feira
@@ -108,6 +108,61 @@ describe("lançamento rápido", () => {
     expect(parse("merca")).toMatchObject({ title: "Merca", amountCents: null });
     expect(parse("31/02 5")).toMatchObject({ date: today });
   });
+});
+
+test.each([
+  ["mercado 84,90 ontem #casa", ["84,90", "ontem", "#casa"]],
+  ["  #saude ontem, R$ 30 farmácia", ["#saude", "ontem", "R$ 30"]],
+  ["conta 90, #gás, na terça.", ["90", "#gás", "na terça"]],
+  ["3 pizzas 90", ["90"]],
+  ["merca", []],
+])("destaca em %p os trechos que entendeu", (text, parts) =>
+  expect(parse(text).parts.map(({ start, end }) => text.slice(start, end))).toEqual(parts)
+);
+
+test.each([
+  ["mercado 84,90 ", "R$ 84,90"],
+  ["aluguel 1850 ontem ", "R$ 1.850,00"],
+  ["ração 90 #pet ", "R$ 90,00"],
+  // Pode ser a quantidade, e o valor ainda vem.
+  ["pães 10 ", null],
+  ["mercado R$ 84,90 ontem ", null],
+  ["mercado ", null],
+])("em %p o valor vira %p", (text, money) => expect(moneyInPlace(text, parse(text))?.text ?? null).toBe(money));
+
+describe("valor enquanto é digitado", () => {
+  const type = (keys: string) => {
+    let text = "";
+    let fromDot = false;
+    for (const key of keys) {
+      if (key === "." || key === ",") fromDot = key === ".";
+      text = moneyAsTyped(text + key, key, fromDot);
+    }
+    return text;
+  };
+  test.each([
+    ["8490", "8.490"],
+    ["84,90", "84,90"],
+    ["84.90", "84,90"],
+    ["1.500", "1.500"],
+    ["1500,5", "1.500,5"],
+    ["1234567", "1.234.567"],
+    ["007", "7"],
+    [",5", "0,5"],
+    ["12,345", "12,34"],
+    ["abc", ""],
+  ])("%s vira %s", (keys, shown) => expect(type(keys)).toBe(shown));
+  test("colar aceita qualquer forma, e apagar não estraga o resto", () => {
+    expect(moneyAsTyped("R$ 1234,5", null, false)).toBe("1.234,50");
+    expect(moneyAsTyped("1.23", "", false)).toBe("123");
+  });
+});
+
+test("soma o que saiu em cada dia do mês", () => {
+  const days = dailySpend([tx({ date: "2026-12-03" }), tx({ date: "2026-12-03" }), tx({ kind: "income" })], "2026-12");
+  expect(days).toHaveLength(31);
+  expect(days[2]).toBe(2000);
+  expect(days.filter(Boolean)).toHaveLength(1);
 });
 
 test("calendário", () => {

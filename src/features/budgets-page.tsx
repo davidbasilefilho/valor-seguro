@@ -1,9 +1,10 @@
-import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconGauge, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Activity, useDeferredValue, useState, ViewTransition } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
+import { ToggleGroup } from "../components/ui/toggle-group";
 import { removeBudget, saveBudget } from "../data/actions";
 import { useBudgets, useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { budgetStatus } from "../domain/budgets";
@@ -11,8 +12,8 @@ import { formatDayShort, monthOf, monthRange } from "../domain/dates";
 import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
 import type { Budget } from "../domain/types";
-import { Choice } from "../ui/choice";
-import { FormField } from "../ui/form-field";
+import { EmptyState } from "../ui/empty-state";
+import { FormField, MoneyField } from "../ui/form-field";
 import { PageTitle } from "../ui/section";
 import { TagName } from "../ui/tag-mark";
 import { TagPicker } from "../ui/tag-picker";
@@ -34,17 +35,25 @@ export function BudgetsPage() {
       <PageTitle
         title="Orçamentos"
         action={
-          <Button size="lg" className="px-5" onClick={() => edit(null)}>
-            <IconPlus aria-hidden />
-            Novo orçamento
-          </Button>
+          <Activity mode={budgets.length === 0 ? "hidden" : "visible"}>
+            <Button size="lg" onClick={() => edit(null)}>
+              <IconPlus aria-hidden />
+              Novo orçamento
+            </Button>
+          </Activity>
         }>
         Um limite por mês ou por período. O risco na barra mostra em que ponto do período você está hoje.
       </PageTitle>
       <Activity mode={budgets.length === 0 ? "visible" : "hidden"}>
-        <p className="border-t py-10 text-muted-foreground">
-          Nenhum orçamento ainda. Um bom começo é o gasto que mais foge do controle, como mercado ou restaurantes.
-        </p>
+        <div>
+          <EmptyState
+            icon={IconGauge}
+            title="Nenhum orçamento ainda"
+            action={<Button onClick={() => edit(null)}>Criar um orçamento</Button>}>
+            Escolha quanto quer gastar por mês e veja quanto ainda dá por dia. Um bom começo é o gasto que mais foge do
+            controle, como mercado ou restaurantes.
+          </EmptyState>
+        </div>
       </Activity>
       <ul className="grid gap-4 md:grid-cols-2">
         {budgets.map((budget) => {
@@ -64,15 +73,10 @@ export function BudgetsPage() {
                       <TagName key={tag.id} tag={tag} />
                     ))}
                     <Activity mode={own.length === 0 ? "visible" : "hidden"}>
-                      <span>{budget.tagIds.length === 0 ? "Todas as saídas" : "Os rótulos dele foram apagados"}</span>
+                      <span>{budget.tagIds.length === 0 ? "Todos os gastos" : "Os rótulos dele foram apagados"}</span>
                     </Activity>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="px-3"
-                    onClick={() => edit(budget)}
-                    aria-label={`Editar ${budget.name}`}>
+                  <Button variant="outline" size="sm" onClick={() => edit(budget)} aria-label={`Editar ${budget.name}`}>
                     Editar
                   </Button>
                 </div>
@@ -134,13 +138,13 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
       <form.Field
         name="limit"
         validators={{ onSubmit: ({ value }) => (parseMoney(value) ? undefined : "Escreva um valor, como 800.") }}>
-        {(field) => <FormField field={field} label="Limite (R$)" inputMode="decimal" autoComplete="off" />}
+        {(field) => <MoneyField field={field} label="Limite" />}
       </form.Field>
       <form.Field name="tagIds">
         {(field) => (
           <TagPicker
             legend="O que conta"
-            hint="Sem escolher nenhum, conta todas as saídas."
+            hint="Sem escolher nenhum, conta todos os gastos."
             tagIds={field.state.value}
             onChange={field.handleChange}
           />
@@ -148,7 +152,7 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
       </form.Field>
       <form.Field name="period">
         {(field) => (
-          <Choice label="Período" value={field.state.value} options={PERIODS} onChange={field.handleChange} />
+          <ToggleGroup label="Período" value={field.state.value} options={PERIODS} onChange={field.handleChange} />
         )}
       </form.Field>
       <form.Subscribe selector={({ values }) => values.period}>
@@ -180,7 +184,6 @@ function BudgetForm({ budget, onDone }: { budget: Budget | null; onDone: () => v
             type="button"
             variant="destructive"
             size="lg"
-            className="px-4"
             onClick={() => {
               if (budget) removeBudget(space, budget);
               onDone();

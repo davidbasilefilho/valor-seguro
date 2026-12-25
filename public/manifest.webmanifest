@@ -1,7 +1,7 @@
 {
   "name": "Valor Seguro",
   "short_name": "Valor Seguro",
-  "description": "Gastos e entradas anotados numa frase.",
+  "description": "Saiba para onde vai o seu dinheiro: anote gastos e entradas em segundos.",
   "lang": "pt-BR",
   "start_url": "/painel",
   "scope": "/",
