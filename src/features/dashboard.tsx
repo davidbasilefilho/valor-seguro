@@ -1,4 +1,3 @@
-import { IconGauge } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Activity, lazy, Suspense } from "react";
@@ -22,8 +21,7 @@ import {
   type TagSpend,
 } from "../domain/summary";
 import { Bar } from "../ui/bar";
-import { EmptyState } from "../ui/empty-state";
-import { Section } from "../ui/section";
+import { Band, PageBody, Section } from "../ui/section";
 import { BudgetMeter } from "./budget-meter";
 import { MonthNote } from "./month-note";
 import { ROW_LINE, TransactionRow } from "./transaction-row";
@@ -52,15 +50,17 @@ export function Dashboard({ month: asked }: { month: string | undefined }) {
   const compare = known.length > 1;
   if (transactions.length === 0) return <Welcome />;
   return (
-    <div className="grid gap-10">
-      <MonthNote
-        key={month}
-        month={month}
-        currentMonth={currentMonth}
-        totals={totalsOf(own)}
-        days={dailySpend(own, month)}
-      />
-      <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+    <>
+      <Band className="pt-4 pb-8 md:pt-6 md:pb-10">
+        <MonthNote
+          key={month}
+          month={month}
+          currentMonth={currentMonth}
+          totals={totalsOf(own)}
+          days={dailySpend(own, month)}
+        />
+      </Band>
+      <PageBody className="grid gap-x-16 gap-y-12 md:grid-cols-2">
         <Pace month={month} today={today} />
         <SpendByTag spend={spend} month={month} />
         <Activity mode={compare ? "visible" : "hidden"}>
@@ -88,8 +88,8 @@ export function Dashboard({ month: asked }: { month: string | undefined }) {
             <p className="text-muted-foreground">Nada lançado em {formatMonth(month)}.</p>
           </Activity>
         </Section>
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }
 
@@ -217,22 +217,20 @@ function Budgets({ wide }: { wide: boolean }) {
       title="Orçamentos"
       className={wide ? "md:col-span-2" : ""}
       aside={
-        <Link to="/orcamentos" className={more}>
-          Ver todos
-        </Link>
+        <Activity mode={active.length === 0 ? "hidden" : "visible"}>
+          <Link to="/orcamentos" className={more}>
+            Ver todos
+          </Link>
+        </Activity>
       }>
       <Activity mode={active.length === 0 ? "visible" : "hidden"}>
         <div>
-          <EmptyState
-            icon={IconGauge}
-            title="Quanto você quer gastar por mês?"
-            action={
-              <Link to="/orcamentos" className={buttonClass({ variant: "outline" })}>
-                Criar um orçamento
-              </Link>
-            }>
+          <p className="mb-5 max-w-[46ch] text-muted-foreground">
             Defina quanto quer gastar por mês, no total ou num rótulo, e acompanhe aqui quanto ainda dá por dia.
-          </EmptyState>
+          </p>
+          <Link to="/orcamentos" className={buttonClass({ variant: "outline" })}>
+            Criar um orçamento
+          </Link>
         </div>
       </Activity>
       <ul className={cn("grid gap-6", wide && "md:grid-cols-2 md:gap-x-12")}>

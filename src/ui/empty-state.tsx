@@ -1,28 +1,30 @@
-import type { Icon } from "@tabler/icons-react";
+import { Activity } from "react";
 
-import { Texture } from "./texture";
-
-/** Uma tela sem nada ainda: diz para que ela serve e oferece o primeiro passo. */
+/** Uma tela sem nada ainda: diz para que ela serve, oferece o primeiro passo e mostra como vai ficar. */
 export function EmptyState({
-  icon: Glyph,
   title,
   children,
   action,
+  example,
 }: {
-  icon: Icon;
   title: string;
   children: React.ReactNode;
   action: React.ReactNode;
+  example?: React.ReactNode;
 }) {
   return (
-    <div className="relative isolate grid justify-items-start gap-2 overflow-hidden rounded-lg border bg-card p-6 md:p-10">
-      <Texture className="text-primary opacity-30" />
-      <span className="mb-2 grid size-12 place-items-center rounded-md bg-primary/12 text-primary">
-        <Glyph aria-hidden className="size-6" stroke={1.7} />
-      </span>
-      <p className="text-xl titulo">{title}</p>
-      <p className="max-w-[46ch] text-muted-foreground">{children}</p>
-      <div className="mt-4 flex flex-wrap gap-2">{action}</div>
+    <div className="grid items-start gap-x-16 gap-y-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div>
+        <p className="text-2xl titulo md:text-3xl">{title}</p>
+        <p className="mt-3 max-w-[46ch] text-lg text-muted-foreground">{children}</p>
+        <div className="mt-6 flex flex-wrap gap-2">{action}</div>
+      </div>
+      <Activity mode={example ? "visible" : "hidden"}>
+        <figure className="min-w-0">
+          <figcaption className="mb-2 text-sm font-medium text-muted-foreground">Um exemplo de como fica</figcaption>
+          {example}
+        </figure>
+      </Activity>
     </div>
   );
 }

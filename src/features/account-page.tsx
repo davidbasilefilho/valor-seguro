@@ -14,7 +14,7 @@ import { sessionStore } from "../data/session";
 import { setTheme, themeStore } from "../data/theme";
 import { toCsv } from "../domain/export";
 import { FormField } from "../ui/form-field";
-import { PageTitle } from "../ui/section";
+import { PageBody, PageTitle } from "../ui/section";
 import { toasts } from "../ui/toasts";
 
 const THEMES = [
@@ -24,9 +24,9 @@ const THEMES = [
 ] as const;
 
 const Row = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) => (
-  <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-lg border bg-card p-5 md:p-6">
+  <section className="grid items-center justify-items-start gap-x-16 gap-y-4 border-b py-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
     <div className="max-w-md">
-      <h2 className="font-semibold">{title}</h2>
+      <h2 className="text-lg titulo">{title}</h2>
       <p className="mt-0.5 text-muted-foreground">{text}</p>
     </div>
     {children}
@@ -47,7 +47,7 @@ export function AccountPage() {
           ? session.email
           : "Tudo o que você lançou está só neste aparelho. Se ele se perder ou o navegador for limpo, os dados vão junto."}
       </PageTitle>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <PageBody className="pt-1 md:pt-3">
         <Activity mode={guest ? "visible" : "hidden"}>
           <Row
             title="Guarde seus dados numa conta"
@@ -75,7 +75,7 @@ export function AccountPage() {
             Ver a página inicial
           </Link>
         </Row>
-      </div>
+      </PageBody>
     </>
   );
 }

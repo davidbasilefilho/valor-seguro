@@ -6,8 +6,7 @@ import { useTags, useToday } from "../data/hooks";
 import { parseQuickEntry } from "../domain/quick-entry";
 import { EntryParts } from "../ui/entry-parts";
 import { Phrase } from "../ui/phrase";
-import { Section } from "../ui/section";
-import { Texture } from "../ui/texture";
+import { Band, PageBody, Section } from "../ui/section";
 import { focusQuickEntry } from "./quick-entry-bar";
 import { newTransaction, quickText } from "./stores";
 
@@ -18,10 +17,9 @@ export function Welcome() {
   const tags = useTags();
   const today = useToday();
   return (
-    <div className="grid gap-10">
-      <section className="relative isolate chegar overflow-hidden rounded-lg bg-faixa p-6 text-faixa-texto md:p-10">
-        <Texture className="opacity-15" />
-        <h1 className="max-w-[20ch] text-3xl titulo md:text-4xl">Vamos ver para onde vai o seu dinheiro</h1>
+    <>
+      <Band className="chegar pt-6 pb-10 md:pt-10 md:pb-14">
+        <h1 className="max-w-[20ch] text-3xl titulo md:text-5xl">Vamos ver para onde vai o seu dinheiro</h1>
         <p className="mt-3 max-w-[50ch] text-faixa-texto/85">
           Comece com o que você lembra: um gasto de hoje ou o que recebeu este mês. O painel se monta a partir daí.
         </p>
@@ -39,41 +37,43 @@ export function Welcome() {
             Definir um limite
           </Link>
         </div>
-      </section>
-      <Section title="Ou escreva numa frase, no campo lá em cima">
-        <p className="-mt-2 mb-4 max-w-prose text-muted-foreground">
-          O app separa as partes sozinho. O dia e o rótulo são opcionais; o rótulo começa com # e junta gastos
-          parecidos.
-        </p>
-        <ul className="grid gap-4 lg:grid-cols-2">
-          {EXAMPLES.map((example, index) => {
-            const entry = parseQuickEntry(example, { today, tags, history: [] });
-            return (
-              <li
-                key={example}
-                className="grid chegar gap-4 rounded-lg border bg-card p-5"
-                style={{ "--ordem": index + 1 } as React.CSSProperties}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-lg">
-                    <span className="sr-only">Exemplo: </span>
-                    <Phrase text={example} entry={entry} tags={tags} />
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      quickText.setState(() => example);
-                      focusQuickEntry();
-                    }}>
-                    Usar este exemplo
-                  </Button>
-                </div>
-                <EntryParts entry={entry} tags={tags} className="md:grid-cols-2" />
-              </li>
-            );
-          })}
-        </ul>
-      </Section>
-    </div>
+      </Band>
+      <PageBody>
+        <Section title="Ou escreva numa frase, no campo lá em cima">
+          <p className="-mt-2 mb-4 max-w-prose text-muted-foreground">
+            O app separa as partes sozinho. O dia e o rótulo são opcionais; o rótulo começa com # e junta gastos
+            parecidos.
+          </p>
+          <ul className="border-t">
+            {EXAMPLES.map((example, index) => {
+              const entry = parseQuickEntry(example, { today, tags, history: [] });
+              return (
+                <li
+                  key={example}
+                  className="grid chegar items-center gap-x-10 gap-y-4 border-b py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
+                  style={{ "--ordem": index + 1 } as React.CSSProperties}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xl">
+                      <span className="sr-only">Exemplo: </span>
+                      <Phrase text={example} entry={entry} tags={tags} />
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        quickText.setState(() => example);
+                        focusQuickEntry();
+                      }}>
+                      Usar este exemplo
+                    </Button>
+                  </div>
+                  <EntryParts entry={entry} tags={tags} />
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      </PageBody>
+    </>
   );
 }

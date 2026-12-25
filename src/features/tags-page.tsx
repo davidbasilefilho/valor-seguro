@@ -1,5 +1,6 @@
-import { IconPlus, IconTags, IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
+import { cn } from "cn";
 import { Activity, useState } from "react";
 
 import { Button } from "../components/ui/button";
@@ -11,13 +12,15 @@ import { useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { COLORS, colorVar, nextColor } from "../domain/colors";
 import { formatMonthName, monthOf } from "../domain/dates";
 import { formatMoney } from "../domain/money";
-import { inMonth } from "../domain/summary";
+import { inMonth, totalsOf } from "../domain/summary";
 import { normalize } from "../domain/text";
 import type { Tag } from "../domain/types";
+import { Bar } from "../ui/bar";
 import { EmptyState } from "../ui/empty-state";
 import { FormField } from "../ui/form-field";
-import { PageTitle } from "../ui/section";
+import { PageBody, PageTitle } from "../ui/section";
 import { TagDot } from "../ui/tag-mark";
+import { ROW_LINE } from "./transaction-row";
 
 type Totals = Record<"spent" | "received", ReadonlyMap<string, number>>;
 const SIDES = [
@@ -46,6 +49,7 @@ export function TagsPage() {
     }
 
   const totals = { spent, received };
+  const { expenseCents } = totalsOf(inMonth(transactions, month));
 
   return (
     <>
@@ -53,54 +57,67 @@ export function TagsPage() {
         title="Rótulos"
         action={
           <Activity mode={tags.length === 0 ? "hidden" : "visible"}>
-            <Button size="lg" onClick={() => edit(null)}>
+            <Button variant="faixaForte" size="lg" onClick={() => edit(null)}>
               <IconPlus aria-hidden />
               Novo rótulo
             </Button>
           </Activity>
         }>
-        Juntam lançamentos parecidos. Os valores são os de {formatMonthName(month)}.
+        Juntam lançamentos parecidos. Aqui, quanto cada um pesou em {formatMonthName(month)}.
       </PageTitle>
-      <Activity mode={tags.length === 0 ? "visible" : "hidden"}>
-        <div>
-          <EmptyState
-            icon={IconTags}
-            title="Nenhum rótulo"
-            action={<Button onClick={() => edit(null)}>Criar um rótulo</Button>}>
-            Rótulos juntam gastos parecidos, como mercado ou transporte, para você ver quanto cada parte da vida custa.
-          </EmptyState>
-        </div>
-      </Activity>
-      <ul className="grid gap-2 md:grid-cols-2 md:gap-x-4">
-        {tags.map((tag) => {
-          const count = uses.get(tag.id) ?? 0;
-          return (
-            <li key={tag.id} className="transition-opacity duration-200 starting:opacity-0">
-              <Item onClick={() => edit(tag)} className="min-h-16 border bg-card">
-                <TagDot color={tag.color} className="size-4" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{tag.name}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {count === 0 ? "Sem lançamentos" : count === 1 ? "1 lançamento" : `${count} lançamentos`}
+      <PageBody>
+        <Activity mode={tags.length === 0 ? "visible" : "hidden"}>
+          <div>
+            <EmptyState title="Nenhum rótulo" action={<Button onClick={() => edit(null)}>Criar um rótulo</Button>}>
+              Rótulos juntam gastos parecidos, como mercado ou transporte, para você ver quanto cada parte da vida
+              custa.
+            </EmptyState>
+          </div>
+        </Activity>
+        <ul className="-mx-3 -mt-3">
+          {tags.map((tag) => {
+            const count = uses.get(tag.id) ?? 0;
+            const out = spent.get(tag.id);
+            return (
+              <li key={tag.id} className={cn("relative transition-opacity duration-200 starting:opacity-0", ROW_LINE)}>
+                <Item
+                  onClick={() => edit(tag)}
+                  className="grid min-h-18 grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-4 gap-y-2 md:min-h-20 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem]">
+                  <TagDot color={tag.color} className="size-4" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-lg font-medium">{tag.name}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {count === 0 ? "Sem lançamentos" : count === 1 ? "1 lançamento" : `${count} lançamentos`}
+                    </span>
                   </span>
-                </span>
-                <span className="text-right text-sm text-muted-foreground valores">
-                  {SIDES.map(({ of, label }) => (
-                    <Activity key={label} mode={of(totals).has(tag.id) ? "visible" : "hidden"}>
-                      <span className="block">
-                        {label}{" "}
-                        <span className="font-semibold text-foreground">
-                          {formatMoney(of(totals).get(tag.id) ?? 0)}
+                  <span className="col-span-2 col-start-2 row-start-2 md:col-span-1 md:col-start-3 md:row-start-1">
+                    <Activity mode={out ? "visible" : "hidden"}>
+                      <span className="flex items-center gap-3">
+                        <Bar share={(out ?? 0) / expenseCents} color={colorVar(tag.color)} className="flex-1" />
+                        <span className="w-10 text-right text-sm text-muted-foreground valores">
+                          {Math.round(((out ?? 0) / expenseCents) * 100)}%
                         </span>
                       </span>
                     </Activity>
-                  ))}
-                </span>
-              </Item>
-            </li>
-          );
-        })}
-      </ul>
+                  </span>
+                  <span className="col-start-3 row-start-1 text-right text-sm text-muted-foreground valores md:col-start-4">
+                    {SIDES.map(({ of, label }) => (
+                      <Activity key={label} mode={of(totals).has(tag.id) ? "visible" : "hidden"}>
+                        <span className="block">
+                          {label}{" "}
+                          <span className="text-base font-semibold text-foreground">
+                            {formatMoney(of(totals).get(tag.id) ?? 0)}
+                          </span>
+                        </span>
+                      </Activity>
+                    ))}
+                  </span>
+                </Item>
+              </li>
+            );
+          })}
+        </ul>
+      </PageBody>
       <Dialog open={editing.open} onOpenChange={(open) => !open && close()}>
         <DialogContent>
           <DialogTitle>{editing.tag ? "Editar rótulo" : "Novo rótulo"}</DialogTitle>

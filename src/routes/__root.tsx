@@ -3,6 +3,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 
 import { Toaster } from "../components/ui/toaster";
 import { NotFound } from "../features/not-found";
+import { Texture } from "../ui/texture";
 
 import styles from "../styles.css?url";
 
@@ -20,7 +21,7 @@ export const Route = createRootRoute({
         content:
           "Saiba para onde vai o seu dinheiro: anote gastos e entradas em segundos e veja quanto ainda dá para gastar.",
       },
-      { name: "theme-color", content: "#0d1a21", media: "(prefers-color-scheme: dark)" },
+      { name: "theme-color", content: "#004858" },
     ],
     links: [
       { rel: "stylesheet", href: styles },
@@ -51,7 +52,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="isolate">
+        <Texture className="fundo" />
         {children}
         <Scripts />
       </body>

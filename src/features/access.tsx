@@ -27,20 +27,30 @@ function Frame({ title, children }: { title: string; children: React.ReactNode }
   // Quem já usa o app volta para as próprias telas, e não para a capa.
   const back = useSessionKind() ? ({ to: "/painel", label: "Voltar ao painel" } as const) : HOME;
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-faixa px-5 py-10 text-faixa-texto">
-      <Texture className="opacity-10" />
-      <div className="w-full max-w-md chegar rounded-lg bg-card p-6 text-foreground sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] md:grid-cols-[minmax(20rem,2fr)_3fr] md:grid-rows-1">
+      <header className="relative isolate flex flex-col justify-between overflow-hidden bg-faixa px-5 py-4 text-faixa-texto md:p-10">
+        <Texture className="opacity-15" />
+        <Link
+          to="/"
+          aria-label="Valor Seguro, página inicial"
+          className="inline-flex min-h-11 items-center self-start rounded-md outline-none focus-visible:ring-3 focus-visible:ring-faixa-foco">
           <Brand />
+        </Link>
+        <p className="hidden max-w-[14ch] text-4xl leading-tight titulo md:block lg:text-5xl">
+          Saiba para onde vai o seu dinheiro
+        </p>
+      </header>
+      <main className="grid content-start px-5 py-6 md:content-center md:p-10">
+        <div className="mx-auto w-full max-w-md chegar">
           <Link to={back.to} className={cn(link, "inline-flex min-h-11 items-center gap-1.5 text-sm")}>
             <IconArrowLeft aria-hidden className="size-4" />
             {back.label}
           </Link>
+          <h1 className="mt-4 mb-6 text-3xl titulo md:text-4xl">{title}</h1>
+          {children}
         </div>
-        <h1 className="mt-7 mb-6 text-3xl titulo">{title}</h1>
-        {children}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 
@@ -52,9 +62,7 @@ const Problem = ({ text }: { text: string | null }) => (
 
 const AdoptNote = () => (
   <Activity mode={useSessionKind() === "guest" ? "visible" : "hidden"}>
-    <p className="mb-5 rounded-md bg-muted px-4 py-3 text-sm">
-      O que você já lançou neste aparelho vai junto para a conta.
-    </p>
+    <p className="mb-5 text-muted-foreground">O que você já lançou neste aparelho vai junto para a conta.</p>
   </Activity>
 );
 

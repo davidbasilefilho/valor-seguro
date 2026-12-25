@@ -92,104 +92,109 @@ export function QuickEntryBar() {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
-      className="sticky top-0 z-20 mx-auto max-w-7xl bg-background px-4 py-2 [view-transition-name:barra] md:px-6">
-      <div className="group relative">
-        <EntryField
-          id={QUICK_ENTRY_ID}
-          label="Anote um gasto ou uma entrada"
-          placeholder="ex.: almoço 32,50"
-          text={text}
-          entry={shown}
-          tags={tags}
-          onText={setText}
-          invalid={missing}
-          describedBy="lancar-ajuda"
-          className={open ? "rounded-b-none border-b-border focus-within:border-b-border" : ""}>
-          <Activity mode={writing ? "hidden" : "visible"}>
-            <Button type="button" variant="outline" aria-label="Preencher campos" onClick={() => newTransaction()}>
-              <IconForms aria-hidden className="size-5" />
-              <span className="hidden sm:inline">Preencher campos</span>
-            </Button>
-          </Activity>
-          <Activity mode={writing ? "visible" : "hidden"}>
-            <Button type="submit">
-              Lançar
-              <IconCornerDownLeft aria-hidden className="hidden md:block" />
-            </Button>
-          </Activity>
-        </EntryField>
-        {/* Por cima da página: escrever não empurra o que está embaixo. */}
-        <div
-          className={cn(
-            "absolute inset-x-0 top-full grid gap-3 rounded-b-lg border-2 border-t-0 border-input bg-card px-4 pt-3 pb-4 shadow-lg transition-[opacity,border-color] duration-150 group-focus-within:border-primary",
-            missing && "border-destructive group-focus-within:border-destructive",
-            open ? "" : "invisible opacity-0"
-          )}>
-          <Activity mode={completions.length > 0 ? "visible" : "hidden"}>
-            <div className="-m-1 flex gap-2 overflow-x-auto p-1">
-              {completions.map(({ tag, text: next }, index) => (
-                <Button
-                  key={tag.id}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setText(next);
-                    focusQuickEntry();
-                  }}>
-                  <TagDot color={tag.color} />
-                  {tag.name}
-                  <Activity mode={index === 0 && unfinished !== null ? "visible" : "hidden"}>
-                    <IconCornerDownLeft aria-hidden className="text-muted-foreground" />
-                  </Activity>
-                </Button>
-              ))}
-              <Activity mode={unfinished ? "visible" : "hidden"}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setText(`${text} `);
-                    focusQuickEntry();
-                  }}>
-                  Criar o rótulo “{unfinished}”
-                </Button>
+      className="sticky top-0 z-20 bg-faixa py-2 [view-transition-name:barra]">
+      <div className="folha">
+        <div className="group relative">
+          <EntryField
+            id={QUICK_ENTRY_ID}
+            label="Anote um gasto ou uma entrada"
+            placeholder="ex.: almoço 32,50"
+            text={text}
+            entry={shown}
+            tags={tags}
+            onText={setText}
+            invalid={missing}
+            describedBy="lancar-ajuda"
+            className={cn(
+              "border-transparent focus-within:border-faixa-foco",
+              open && "rounded-b-none border-b-border focus-within:border-b-border"
+            )}>
+            <Activity mode={writing ? "hidden" : "visible"}>
+              <Button type="button" variant="outline" aria-label="Preencher campos" onClick={() => newTransaction()}>
+                <IconForms aria-hidden className="size-5" />
+                <span className="hidden sm:inline">Preencher campos</span>
+              </Button>
+            </Activity>
+            <Activity mode={writing ? "visible" : "hidden"}>
+              <Button type="submit">
+                Lançar
+                <IconCornerDownLeft aria-hidden className="hidden md:block" />
+              </Button>
+            </Activity>
+          </EntryField>
+          {/* Por cima da página: escrever não empurra o que está embaixo. */}
+          <div
+            className={cn(
+              "absolute inset-x-0 top-full grid gap-3 rounded-b-lg border-2 border-t-0 border-transparent bg-card px-4 pt-3 pb-4 shadow-lg transition-[opacity,border-color] duration-150 group-focus-within:border-faixa-foco",
+              missing && "border-destructive group-focus-within:border-destructive",
+              open ? "" : "invisible opacity-0"
+            )}>
+            <Activity mode={completions.length > 0 ? "visible" : "hidden"}>
+              <div className="-m-1 flex gap-2 overflow-x-auto p-1">
+                {completions.map(({ tag, text: next }, index) => (
+                  <Button
+                    key={tag.id}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setText(next);
+                      focusQuickEntry();
+                    }}>
+                    <TagDot color={tag.color} />
+                    {tag.name}
+                    <Activity mode={index === 0 && unfinished !== null ? "visible" : "hidden"}>
+                      <IconCornerDownLeft aria-hidden className="text-muted-foreground" />
+                    </Activity>
+                  </Button>
+                ))}
+                <Activity mode={unfinished ? "visible" : "hidden"}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setText(`${text} `);
+                      focusQuickEntry();
+                    }}>
+                    Criar o rótulo “{unfinished}”
+                  </Button>
+                </Activity>
+              </div>
+            </Activity>
+            <div id="lancar-ajuda" aria-live="polite" className="empty:hidden">
+              <Activity mode={missing ? "visible" : "hidden"}>
+                <p className="text-sm font-medium text-destructive">
+                  Falta o valor. Escreva como em “{entry.title || "Padaria"} 12,50”.
+                </p>
               </Activity>
             </div>
-          </Activity>
-          <div id="lancar-ajuda" aria-live="polite" className="empty:hidden">
-            <Activity mode={missing ? "visible" : "hidden"}>
-              <p className="text-sm font-medium text-destructive">
-                Falta o valor. Escreva como em “{entry.title || "Padaria"} 12,50”.
-              </p>
+            <Activity mode={writing && several ? "visible" : "hidden"}>
+              <div className="grid gap-3">
+                {split.map((one, index) => (
+                  // A ordem é a da frase.
+                  // oxlint-disable-next-line react/no-array-index-key
+                  <EntryParts key={index} entry={one} tags={tags} />
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">São {split.length} lançamentos separados.</p>
+                  <Button variant="outline" size="sm" onClick={() => setJoined(true)}>
+                    É um só
+                  </Button>
+                </div>
+              </div>
+            </Activity>
+            <Activity mode={writing && !several ? "visible" : "hidden"}>
+              <div className="grid gap-3">
+                <EntryParts entry={entry} tags={tags} onEdit={edit} />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <ToggleGroup label="Tipo" value={entry.kind} options={KINDS} onChange={setKind} />
+                  <p className="text-sm text-muted-foreground">Toque numa parte para corrigir.</p>
+                </div>
+              </div>
+            </Activity>
+            <Activity mode={!writing && repeats ? "visible" : "hidden"}>
+              <Repeats />
             </Activity>
           </div>
-          <Activity mode={writing && several ? "visible" : "hidden"}>
-            <div className="grid gap-3">
-              {split.map((one, index) => (
-                // A ordem é a da frase.
-                // oxlint-disable-next-line react/no-array-index-key
-                <EntryParts key={index} entry={one} tags={tags} />
-              ))}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted-foreground">São {split.length} lançamentos separados.</p>
-                <Button variant="outline" size="sm" onClick={() => setJoined(true)}>
-                  É um só
-                </Button>
-              </div>
-            </div>
-          </Activity>
-          <Activity mode={writing && !several ? "visible" : "hidden"}>
-            <div className="grid gap-3">
-              <EntryParts entry={entry} tags={tags} onEdit={edit} />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <ToggleGroup label="Tipo" value={entry.kind} options={KINDS} onChange={setKind} />
-                <p className="text-sm text-muted-foreground">Toque numa parte para corrigir.</p>
-              </div>
-            </div>
-          </Activity>
-          <Activity mode={!writing && repeats ? "visible" : "hidden"}>
-            <Repeats />
-          </Activity>
         </div>
       </div>
     </form>

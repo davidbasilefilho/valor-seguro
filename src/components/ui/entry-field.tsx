@@ -21,9 +21,9 @@ export function EntryField({
   tags,
   onText,
   placeholder,
+  example,
   invalid,
   describedBy,
-  selectOnFocus,
   className,
   children,
 }: {
@@ -34,9 +34,10 @@ export function EntryField({
   tags: readonly Tag[];
   onText: (text: string) => void;
   placeholder?: string;
+  /** Uma frase de amostra, já formatada, que fica no lugar enquanto não há nada escrito. */
+  example?: string;
   invalid?: boolean;
   describedBy?: string;
-  selectOnFocus?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -57,17 +58,23 @@ export function EntryField({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-lg border-2 border-input bg-card p-2 pl-4 text-foreground transition-[border-color] duration-150 focus-within:border-primary",
-        invalid && "border-destructive focus-within:border-destructive",
-        className
+        "group/campo flex flex-wrap items-center gap-2 rounded-lg border-2 border-input bg-card p-2 pl-4 text-foreground transition-[border-color] duration-150 focus-within:border-primary",
+        className,
+        invalid && "border-destructive focus-within:border-destructive"
       )}>
       <div className="min-w-0 flex-1 py-0.5">
         <Label htmlFor={id} className="text-sm font-normal text-muted-foreground">
           {label}
         </Label>
         <div className="grid">
-          <span aria-hidden className={cn(letters, "pointer-events-none select-none forced-colors:invisible")}>
-            <Phrase text={text} entry={entry} tags={tags} />
+          <span
+            aria-hidden
+            className={cn(
+              letters,
+              "pointer-events-none transition-opacity duration-150 select-none forced-colors:invisible",
+              !text && "group-focus-within/campo:opacity-60"
+            )}>
+            <Phrase text={text || (example ?? "")} entry={entry} tags={tags} />
           </span>
           <textarea
             ref={(element) => {
@@ -82,10 +89,9 @@ export function EntryField({
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="done"
-            placeholder={placeholder}
+            placeholder={example ?? placeholder}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            onFocus={(event) => selectOnFocus && event.target.select()}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();
@@ -100,7 +106,8 @@ export function EntryField({
             }}
             className={cn(
               letters,
-              "size-full resize-none overflow-hidden border-0 bg-transparent text-transparent caret-primary outline-none placeholder:text-muted-foreground forced-colors:text-[CanvasText]"
+              "size-full resize-none overflow-hidden border-0 bg-transparent text-transparent caret-primary outline-none placeholder:text-muted-foreground forced-colors:text-[CanvasText]",
+              example && "placeholder:text-transparent forced-colors:placeholder:text-[GrayText]"
             )}
           />
         </div>

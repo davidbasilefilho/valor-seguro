@@ -1,4 +1,4 @@
-import { IconGauge, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Activity, useState } from "react";
 
@@ -8,26 +8,27 @@ import { ToggleGroup } from "../components/ui/toggle-group";
 import { removeBudget, saveBudget } from "../data/actions";
 import { useBudgets, useSpace, useTags, useToday, useTransactions } from "../data/hooks";
 import { budgetStatus } from "../domain/budgets";
-import { formatDayShort, monthOf, monthRange } from "../domain/dates";
+import { addDays, formatDayShort, monthOf, monthRange } from "../domain/dates";
 import { isDay } from "../domain/limits";
 import { formatDecimal, parseMoney } from "../domain/money";
 import { incomeOnlyTags } from "../domain/summary";
 import type { Budget } from "../domain/types";
 import { EmptyState } from "../ui/empty-state";
 import { DateField, FormField, MoneyField } from "../ui/form-field";
-import { PageTitle } from "../ui/section";
+import { PageBody, PageTitle } from "../ui/section";
 import { TagName } from "../ui/tag-mark";
 import { TagPicker } from "../ui/tag-picker";
 import { BudgetMeter } from "./budget-meter";
+import { sampleBudget, sampleMonth } from "./sample";
 
 type Editing = { open: boolean; budget: Budget | null; round: number };
 
 export function BudgetsPage() {
-  // Adiado para o React animar a entrada e a saída dos cartões.
   const budgets = useBudgets();
   const transactions = useTransactions();
   const tags = useTags();
   const today = useToday();
+  const sampleStart = addDays(today, -8);
   const [editing, setEditing] = useState<Editing>({ open: false, budget: null, round: 0 });
   const edit = (budget: Budget | null) => setEditing(({ round }) => ({ open: true, budget, round: round + 1 }));
   const close = () => setEditing((current) => ({ ...current, open: false }));
@@ -37,7 +38,7 @@ export function BudgetsPage() {
         title="Orçamentos"
         action={
           <Activity mode={budgets.length === 0 ? "hidden" : "visible"}>
-            <Button size="lg" onClick={() => edit(null)}>
+            <Button variant="faixaForte" size="lg" onClick={() => edit(null)}>
               <IconPlus aria-hidden />
               Novo orçamento
             </Button>
@@ -45,47 +46,61 @@ export function BudgetsPage() {
         }>
         Quanto você quer gastar, por mês ou por período, e quanto ainda dá.
       </PageTitle>
-      <Activity mode={budgets.length === 0 ? "visible" : "hidden"}>
-        <div>
-          <EmptyState
-            icon={IconGauge}
-            title="Nenhum orçamento ainda"
-            action={<Button onClick={() => edit(null)}>Criar um orçamento</Button>}>
-            Escolha quanto quer gastar por mês e veja quanto ainda dá por dia. Um bom começo é o gasto que mais foge do
-            controle, como mercado ou restaurantes.
-          </EmptyState>
-        </div>
-      </Activity>
-      <ul className="grid gap-4 md:grid-cols-2">
-        {budgets.map((budget) => {
-          const own = tags.filter((tag) => budget.tagIds.includes(tag.id));
-          return (
-            <li
-              key={budget.id}
-              className="grid content-between gap-4 rounded-lg border bg-card p-5 transition-opacity duration-200 starting:opacity-0">
-              <BudgetMeter budget={budget} status={budgetStatus(budget, transactions, today)} />
-              <div className="flex items-end justify-between gap-3">
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                  <span>
-                    {budget.range
-                      ? `${formatDayShort(budget.range.start)} a ${formatDayShort(budget.range.end)}`
-                      : "Renova todo mês"}
-                  </span>
-                  {own.map((tag) => (
-                    <TagName key={tag.id} tag={tag} />
+      <PageBody>
+        <Activity mode={budgets.length === 0 ? "visible" : "hidden"}>
+          <div>
+            <EmptyState
+              title="Nenhum orçamento ainda"
+              example={
+                <ul className="grid gap-8 border-t pt-5">
+                  {[
+                    sampleBudget(today, sampleStart, "Tudo do mês", 240000, []),
+                    sampleBudget(today, sampleStart, "Mercado", 60000, ["Mercado"]),
+                    sampleBudget(today, sampleStart, "Restaurantes", 20000, ["Restaurantes"]),
+                  ].map((budget) => (
+                    <li key={budget.id}>
+                      <BudgetMeter budget={budget} status={budgetStatus(budget, sampleMonth(today), today)} />
+                    </li>
                   ))}
-                  <Activity mode={own.length === 0 ? "visible" : "hidden"}>
-                    <span>{budget.tagIds.length === 0 ? "Todos os gastos" : "Os rótulos dele foram apagados"}</span>
-                  </Activity>
+                </ul>
+              }
+              action={<Button onClick={() => edit(null)}>Criar um orçamento</Button>}>
+              Escolha quanto quer gastar por mês e veja quanto ainda dá por dia. Um bom começo é o gasto que mais foge
+              do controle, como mercado ou restaurantes.
+            </EmptyState>
+          </div>
+        </Activity>
+        <ul className="-mt-8 md:-mt-10">
+          {budgets.map((budget) => {
+            const own = tags.filter((tag) => budget.tagIds.includes(tag.id));
+            return (
+              <li
+                key={budget.id}
+                className="grid gap-x-16 gap-y-5 border-b py-8 transition-opacity duration-200 md:grid-cols-[minmax(0,1fr)_20rem] md:py-10 starting:opacity-0">
+                <BudgetMeter budget={budget} status={budgetStatus(budget, transactions, today)} />
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    <span>
+                      {budget.range
+                        ? `${formatDayShort(budget.range.start)} a ${formatDayShort(budget.range.end)}`
+                        : "Renova todo mês"}
+                    </span>
+                    {own.map((tag) => (
+                      <TagName key={tag.id} tag={tag} />
+                    ))}
+                    <Activity mode={own.length === 0 ? "visible" : "hidden"}>
+                      <span>{budget.tagIds.length === 0 ? "Todos os gastos" : "Os rótulos dele foram apagados"}</span>
+                    </Activity>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => edit(budget)} aria-label={`Editar ${budget.name}`}>
+                    Editar
+                  </Button>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => edit(budget)} aria-label={`Editar ${budget.name}`}>
-                  Editar
-                </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </PageBody>
       <Dialog open={editing.open} onOpenChange={(open) => !open && close()}>
         <DialogContent>
           <DialogTitle>{editing.budget ? "Editar orçamento" : "Novo orçamento"}</DialogTitle>

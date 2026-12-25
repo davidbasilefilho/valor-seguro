@@ -32,6 +32,14 @@ const add = async (p, t) => {
     await a.locator("#experimente").waitFor();
   }
   ok(true, "as telas de entrada têm volta para o início");
+  const [cl, lento] = await mk("lento");
+  await (await cl.newCDPSession(lento)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await lento.goto(B, { waitUntil: "commit" });
+  await lento.locator("#experimente").click();
+  await lento.keyboard.type("padaria 12", { delay: 60 });
+  await lento.waitForTimeout(1500);
+  ok((await lento.inputValue("#experimente")) === "padaria 12", "escrever antes de a página carregar não perde nada");
+  await cl.close();
   const [cs, sem] = await mk("sem valor");
   await sem.goto(B);
   await sem.fill("#experimente", "padaria");
@@ -109,6 +117,21 @@ const add = async (p, t) => {
   await a.getByRole("link", { name: "Voltar ao painel" }).click();
   await a.waitForURL("**/painel");
   ok(true, "quem já usa o app volta ao painel");
+  const naCapa = async (quando) => {
+    await a.waitForURL(B + "/");
+    await a.getByRole("heading", { name: "Saiba para onde vai o seu dinheiro" }).waitFor();
+    await a.waitForTimeout(700);
+    ok(new URL(a.url()).pathname === "/", `a página inicial continua aberta ${quando}`);
+  };
+  await a.goto(B + "/conta");
+  await a.getByRole("link", { name: "Ver a página inicial" }).click();
+  await naCapa("pelo botão da Conta");
+  await a.getByRole("button", { name: "Abrir o painel" }).first().click();
+  await a.waitForURL("**/painel");
+  await a.getByRole("link", { name: "Valor Seguro, página inicial" }).click();
+  await naCapa("pela logo");
+  await a.goto(B + "/");
+  await naCapa("pelo endereço");
   await a.goto(B + "/criar-conta");
   await a.getByLabel("Nome").fill("Ana");
   await a.getByLabel("E-mail").fill(mail);
@@ -119,6 +142,8 @@ const add = async (p, t) => {
   await a.getByRole("button", { name: "Criar conta" }).click();
   await a.waitForURL("**/painel");
   await a.getByText("Em dia").waitFor();
+  // O painel mostra só os últimos; a lista inteira fica em Lançamentos.
+  await a.goto(B + "/lancamentos");
   await row(a, "Mercado.*84,90").waitFor();
   await row(a, "Padaria").first().waitFor();
   ok(true, "dados de visitante foram para a conta");
@@ -134,8 +159,11 @@ const add = async (p, t) => {
   await b.getByLabel("Senha").fill("uma frase bem longa");
   await b.getByRole("button", { name: "Entrar" }).click();
   await b.waitForURL("**/painel");
+  await b.goto(B + "/lancamentos");
   await row(b, "Mercado.*84,90").waitFor();
   ok(true, "segundo aparelho recebe tudo");
+  await a.goto(B + "/painel");
+  await b.goto(B + "/painel");
   const s = Date.now();
   await add(a, "livro 45 #lazer");
   await row(b, "Livro").waitFor();

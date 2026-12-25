@@ -49,14 +49,14 @@ function SyncStatus() {
     <Link
       to="/conta"
       className={buttonClass({
-        variant: "ghost",
-        className: "-mr-3 px-3 text-muted-foreground hover:text-foreground",
+        variant: "faixa",
+        className: "-mr-3 border-transparent px-3 text-faixa-texto/85 hover:text-faixa-texto",
       })}>
       <output className="inline-flex items-center gap-1.5">
         <Icon aria-hidden className="size-4.5" />
         <span className="sr-only sm:not-sr-only">{waiting}</span>
       </output>
-      <IconUserCircle aria-hidden className="size-6 text-foreground" stroke={1.6} />
+      <IconUserCircle aria-hidden className="size-6 text-faixa-texto" stroke={1.6} />
       <span className="sr-only">Conta</span>
     </Link>
   );
@@ -66,13 +66,15 @@ function ExpiredNotice() {
   const status = useSelector(useSpace().status, (state) => state);
   return (
     <Activity mode={status === "expired" ? "visible" : "hidden"}>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-realce bg-realce/20 px-4 py-3">
-        <p className="text-sm">
-          Sua sessão terminou. O que você lançar fica guardado aqui e sobe quando você entrar de novo.
-        </p>
-        <Link to="/entrar" className={buttonClass({ size: "sm" })}>
-          Entrar
-        </Link>
+      <div className="bg-realce text-[oklch(0.27_0.045_220)]">
+        <div className="folha flex flex-wrap items-center justify-between gap-3 py-3">
+          <p className="text-sm">
+            Sua sessão terminou. O que você lançar fica guardado aqui e sobe quando você entrar de novo.
+          </p>
+          <Link to="/entrar" className={buttonClass({ size: "sm" })}>
+            Entrar
+          </Link>
+        </div>
       </div>
     </Activity>
   );
@@ -108,54 +110,53 @@ export function AppLayout() {
         className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Pular para o conteúdo
       </a>
-      <header className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 md:px-6">
-        <Link
-          to="/painel"
-          aria-label="Valor Seguro, painel"
-          className="flex min-h-11 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <Brand />
-        </Link>
-        <nav aria-label="Principal" className="hidden md:block">
-          <ul className="flex gap-1">
-            {PAGES.map(({ to, label }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  className={buttonClass({
-                    variant: "ghost",
-                    className:
-                      "relative px-3 text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
-                  })}>
-                  {({ isActive }) => (
-                    <>
-                      {label}
-                      <Activity mode={isActive ? "visible" : "hidden"}>
-                        <span className="absolute inset-x-3 bottom-0.5 h-[3px] rounded-full bg-primary [view-transition-name:aba-topo]" />
-                      </Activity>
-                    </>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="ml-auto flex items-center gap-2">
-          <Activity mode={phrase ? "hidden" : "visible"}>
-            <Button size="sm" variant="outline" className="hidden md:inline-flex" onClick={() => newTransaction()}>
-              <IconPlus aria-hidden />
-              Novo lançamento
-            </Button>
-          </Activity>
-          <SyncStatus />
+      <header className="bg-faixa text-faixa-texto">
+        <div className="folha flex h-16 items-center gap-6">
+          <Link
+            to="/"
+            aria-label="Valor Seguro, página inicial"
+            className="flex min-h-11 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-faixa-foco">
+            <Brand />
+          </Link>
+          <nav aria-label="Principal" className="hidden md:block">
+            <ul className="flex gap-1">
+              {PAGES.map(({ to, label }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className={buttonClass({
+                      variant: "faixa",
+                      className:
+                        "relative border-transparent px-3 text-faixa-texto/80 hover:text-faixa-texto aria-[current=page]:font-semibold aria-[current=page]:text-faixa-texto",
+                    })}>
+                    {({ isActive }) => (
+                      <>
+                        {label}
+                        <Activity mode={isActive ? "visible" : "hidden"}>
+                          <span className="absolute inset-x-3 bottom-0.5 h-[3px] rounded-full bg-faixa-texto [view-transition-name:aba-topo]" />
+                        </Activity>
+                      </>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <Activity mode={phrase ? "hidden" : "visible"}>
+              <Button size="sm" variant="faixa" className="hidden md:inline-flex" onClick={() => newTransaction()}>
+                <IconPlus aria-hidden />
+                Novo lançamento
+              </Button>
+            </Activity>
+            <SyncStatus />
+          </div>
         </div>
       </header>
       <Activity mode={phrase ? "visible" : "hidden"}>
         <QuickEntryBar />
       </Activity>
-      <main
-        id="conteudo"
-        tabIndex={-1}
-        className="mx-auto max-w-7xl px-4 pt-6 outline-none [view-transition-name:conteudo] md:px-6 md:pt-8">
+      <main id="conteudo" tabIndex={-1} className="outline-none">
         <ExpiredNotice />
         <Outlet />
       </main>

@@ -14,7 +14,8 @@
 
 /*
  * Papel frio, tinta petróleo e o amarelo da nota de 20 na moeda da marca e nos
- * avisos. As cores dos rótulos são as das cédulas do real.
+ * avisos. As oito primeiras cores dos rótulos são as das
+ * cédulas do real.
  */
 :root {
   color-scheme: light;
@@ -52,6 +53,8 @@
   --dia: oklch(0.55 0.13 300);
   --faixa: oklch(0.37 0.07 217);
   --faixa-texto: oklch(0.98 0.008 175);
+  --faixa-foco: oklch(0.8 0.1 195);
+  --fundo: 0.065;
 
   --nota-arara: #c8304d;
   --nota-garoupa: #00859c;
@@ -61,6 +64,11 @@
   --nota-garca: #7a55c7;
   --nota-beija: #3f8f3f;
   --nota-lobo: #6f7a85;
+
+  --nota-rosa: #c2489b;
+  --nota-oliva: #7b8500;
+  --nota-anil: #3d52b5;
+  --nota-telha: #d9622b;
 
   --suave: cubic-bezier(0.2, 0, 0, 1);
   --mola: linear(0, 0.32 12%, 0.72 26%, 0.94 40%, 1.012 52%, 1.016 62%, 1.004 80%, 1);
@@ -91,6 +99,7 @@
   --dia: oklch(0.72 0.12 300);
   --faixa: oklch(0.33 0.055 215);
   --faixa-texto: oklch(0.96 0.012 190);
+  --fundo: 0.06;
 
   --nota-arara: #dc5570;
   --nota-garoupa: #12a0b8;
@@ -100,6 +109,10 @@
   --nota-garca: #8f74dd;
   --nota-beija: #4fa04f;
   --nota-lobo: #8a95a0;
+  --nota-rosa: #d566ad;
+  --nota-oliva: #8f9a2a;
+  --nota-anil: #6a7ee0;
+  --nota-telha: #e07a45;
 }
 
 /* Três cantos: o que fica dentro de um controle, os controles, e as superfícies que os guardam. */
@@ -134,6 +147,7 @@
   --color-entrada: var(--entrada);
   --color-faixa: var(--faixa);
   --color-moeda: var(--moeda);
+  --color-faixa-foco: var(--faixa-foco);
   --color-faixa-texto: var(--faixa-texto);
 }
 
@@ -143,7 +157,7 @@
   }
   /* Nas telas do app, para o conteúdo não andar de lado entre uma que rola e outra que não. */
   html:has(#conteudo) {
-    scrollbar-gutter: stable;
+    overflow-y: scroll;
   }
   html {
     -webkit-tap-highlight-color: transparent;
@@ -185,6 +199,30 @@
 .grafico {
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
+}
+
+/* A largura de leitura do app; o fundo das faixas vai até as bordas da janela. */
+@utility folha {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1rem;
+  @media (width >= 48rem) {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* A textura da página, presa à janela: a lista rola por cima dela. */
+.fundo {
+  position: fixed;
+  color: var(--primary);
+  opacity: var(--fundo);
+  will-change: transform;
+}
+
+/* Um exemplo que some aos poucos: é mostra, e não dado da pessoa. */
+@utility esmaecer {
+  mask-image: linear-gradient(to bottom, black 30%, transparent 98%);
 }
 
 @utility textura {
@@ -244,6 +282,13 @@
 }
 ::view-transition-new(conteudo) {
   animation: chegar 280ms var(--suave) 60ms both;
+}
+/* A faixa muda de altura entre as telas sem deixar o papel aparecer no meio. */
+::view-transition-old(faixa),
+::view-transition-new(faixa) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
 }
 ::view-transition-group(barra),
 ::view-transition-group(rodape) {

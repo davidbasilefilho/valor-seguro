@@ -18,8 +18,8 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 export const Brand = ({ className }: { className?: string }) => (
-  <span className={cn("flex items-center gap-2.5 text-primary", className)}>
+  <span className={cn("flex items-center gap-2.5", className)}>
     <BrandMark />
-    <span className="text-[1.05rem] titulo text-foreground">Valor Seguro</span>
+    <span className="text-[1.05rem] titulo">Valor Seguro</span>
   </span>
 );

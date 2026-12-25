@@ -7,7 +7,6 @@ import { addMonths, formatMonth, formatMonthName } from "../domain/dates";
 import { formatMoney } from "../domain/money";
 import type { Totals } from "../domain/summary";
 import { MoneyFigure } from "../ui/money-figure";
-import { Texture } from "../ui/texture";
 
 /** O mês numa olhada: quanto sobra e em que dias o dinheiro saiu. */
 export function MonthNote({
@@ -27,10 +26,7 @@ export function MonthNote({
   // Sem nenhuma entrada, "faltou" seria um alarme falso: a pessoa só não anotou o que recebeu.
   const onlySpending = incomeCents === 0;
   return (
-    <section
-      aria-label={formatMonth(month)}
-      className="relative isolate grid gap-8 overflow-hidden rounded-lg bg-faixa p-5 text-faixa-texto md:grid-cols-[1.1fr_1fr] md:gap-12 md:p-8">
-      <Texture className="opacity-10" />
+    <section aria-label={formatMonth(month)} className="grid gap-8 md:grid-cols-[1.1fr_1fr] md:gap-12">
       <div className="grid content-between gap-6">
         <div className="-ml-2.5 flex items-center gap-0.5">
           <Link
@@ -56,7 +52,7 @@ export function MonthNote({
           </p>
           <MoneyFigure
             cents={onlySpending ? expenseCents : Math.abs(left)}
-            className="mt-1 block text-[clamp(2.4rem,9vw,4rem)] leading-none"
+            className="mt-1 block text-[clamp(2.6rem,9vw,5rem)] leading-none"
           />
         </div>
         <dl className="flex flex-wrap gap-x-10 gap-y-2">

@@ -78,3 +78,14 @@ test("a lista não anima por <ViewTransition>, que faz perder o que se digita", 
   // O React desliga os eventos da página enquanto prepara a transição: um Enter dado nesse instante sumia.
   expect(scan([/<ViewTransition/])).toEqual([]);
 });
+
+test("a página não é feita de cartões", () => {
+  // Fundo próprio e canto de superfície ficam no que flutua: diálogos, menus, campos e o painel da frase.
+  const boxes = scan([
+    /\brounded(-[trbl])?-lg\b/,
+    /\bbg-card\b/,
+    /(?=.*\brounded-md\b)(?=.*(?<![-\w])border(?![-\w]))/,
+  ]);
+  const floating = /^src\/(components\/ui\/|features\/(quick-entry-bar|app-layout)\.tsx)/;
+  expect(boxes.filter((hit) => !floating.test(hit))).toEqual([]);
+});

@@ -53,23 +53,25 @@ export function EntryParts({
     },
   ];
   return (
-    <ul className={cn("grid grid-cols-2 gap-2 md:grid-cols-4", className)}>
+    <ul className={cn("grid grid-cols-2 gap-y-2 md:grid-cols-4", className)}>
       {parts.map(({ part, label, value }) => {
         const content = (
           <>
             <span className="text-sm text-muted-foreground">{label}</span>
-            <span className="line-clamp-2 max-w-full font-semibold break-words valores">{value}</span>
+            <span className="line-clamp-2 max-w-full font-semibold break-words valores in-[button]:underline in-[button]:decoration-muted-foreground in-[button]:decoration-dotted in-[button]:underline-offset-4">
+              {value}
+            </span>
           </>
         );
-        const box = "flex min-h-14 min-w-0 flex-col items-start justify-center gap-0 rounded-md px-3 py-1.5";
+        const cell = "flex min-h-12 min-w-0 flex-col items-start justify-center gap-0 px-3 py-1";
         return (
-          <li key={part} className="min-w-0">
+          <li key={part} className="min-w-0 border-l">
             {onEdit ? (
-              <Item className={cn(box, "border border-input")} onClick={() => onEdit(part)}>
+              <Item className={cn(cell, "rounded-l-none")} onClick={() => onEdit(part)}>
                 {content}
               </Item>
             ) : (
-              <div className={cn(box, "bg-muted")}>{content}</div>
+              <div className={cell}>{content}</div>
             )}
           </li>
         );

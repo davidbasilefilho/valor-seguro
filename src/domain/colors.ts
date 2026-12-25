@@ -1,6 +1,6 @@
 /**
- * Cores dos rótulos, uma por cédula do real; os valores estão em `styles.css` como `--nota-*`. A ordem deixa vizinhas
- * distinguíveis para quem não vê bem o vermelho e o verde, e é nela que rótulos novos recebem cor.
+ * Cores dos rótulos, as oito primeiras das cédulas do real; os valores estão em `styles.css` como `--nota-*`. A ordem
+ * deixa vizinhas distinguíveis para quem não vê bem o vermelho e o verde, e é nela que rótulos novos recebem cor.
  */
 export const COLORS = [
   { name: "arara", label: "Carmim, da nota de 10" },
@@ -11,6 +11,10 @@ export const COLORS = [
   { name: "garca", label: "Violeta, da nota de 5" },
   { name: "beija", label: "Verde, da antiga nota de 1" },
   { name: "lobo", label: "Cinza, da nota de 200" },
+  { name: "rosa", label: "Rosa" },
+  { name: "oliva", label: "Verde-oliva" },
+  { name: "anil", label: "Anil" },
+  { name: "telha", label: "Telha" },
 ] as const;
 
 export type ColorName = (typeof COLORS)[number]["name"];
